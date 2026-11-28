@@ -2,6 +2,7 @@ import { unzipSync } from "fflate";
 import UI_HTML from "./ui.html";
 import { PRIVACY, TERMS, DOCS } from "./legal.js";
 import { improveSite } from "./improve.js";
+import { parseRedirects, parseHeaders, loadRules, matchRedirect, headersFor, invalidate, isRulesFile } from "./rules.js";
 import { recordView, shouldCount, siteStats, handlePublicData, ownerSummary, ownerList, ownerDeleteRecord, ownerDeleteCollection, ownerResetCounter, deleteSiteData, NAME_OK, SDK } from "./data.js";
 
 // =====================================================================
@@ -236,6 +237,20 @@ async function planFor(env, user) {
   };
 }
 
+// ---------- rules (_redirects / _headers) ----------
+async function saveRules(env, slug, redirectsText, headersText) {
+  const r = parseRedirects(redirectsText || "");
+  const hd = parseHeaders(headersText || "");
+  const strip = x => ({ ...x });
+  if (r.rules.length || hd.rules.length) {
+    await env.SITES.put("r:" + slug, JSON.stringify({ redirects: r.rules.map(strip), headers: hd.rules.map(strip) }));
+  } else {
+    await env.SITES.delete("r:" + slug);
+  }
+  invalidate(slug);
+  return { count: r.rules.length + hd.rules.length, errors: [...r.errors.map(e => "הפניות, " + e), ...hd.errors.map(e => "כותרות, " + e)] };
+}
+
 // ---------- upload ----------
 async function handleUpload(req, env, url, user) {
   const len = parseInt(req.headers.get("content-length") || "0", 10);
@@ -327,6 +342,12 @@ async function handleUpload(req, env, url, user) {
   }
   await env.SITES.put(qKey, String(used + paths.length), { expirationTtl: 2 * 86400 });
 
+  const rulesReport = await saveRules(env, slug,
+    files["_redirects"] ? new TextDecoder().decode(files["_redirects"]) : "",
+    files["_headers"] ? new TextDecoder().decode(files["_headers"]) : "");
+  for (const e of rulesReport.errors) report.warnings.push("כללים: " + e);
+  if (rulesReport.count) report.fixes.push(`${rulesReport.count} כללי הפניה וכותרות הופעלו (_redirects / _headers)`);
+
   const meta = { slug, name: name || slug, created: Date.now(), files: paths, size: total, owner, ownerEmail };
   await env.SITES.put("m:" + slug, JSON.stringify(meta), {
     metadata: { name: meta.name, created: meta.created, size: total, count: paths.length, owner, ownerEmail },
@@ -347,6 +368,8 @@ async function deleteSite(env, slug, user) {
   if (user && meta.owner !== user.sub && !user.admin) return { ok: false, status: 403 };
   await deleteFiles(env, slug, meta);
   await env.SITES.delete("m:" + slug);
+  await env.SITES.delete("r:" + slug);
+  invalidate(slug);
   await deleteSiteData(env, slug);
   const list = await userSites(env, meta.owner);
   await setUserSites(env, meta.owner, list.filter(s => s !== slug));
@@ -383,29 +406,81 @@ const SITE_SEC = {
   "strict-transport-security": "max-age=31536000; includeSubDomains",
 };
 
+async function getFile(env, slug, p) {
+  const { value, metadata } = await env.SITES.getWithMetadata(`f:${slug}:${p}`, "arrayBuffer");
+  return value ? { value, type: (metadata && metadata.t) || typeOf(p) } : null;
+}
+
 async function serveSite(req, env, slug, rest, ctx) {
+  const url = new URL(req.url);
   let path;
   try { path = decodeURIComponent(rest || ""); } catch { path = rest || ""; }
+  if (isRulesFile(path)) return new Response("הדף לא נמצא", { status: 404, headers: { "content-type": "text/plain; charset=utf-8", ...SITE_SEC } });
+
+  const rules = await loadRules(env, slug);
+  const sitePath = "/" + path;
+
+  const respond = (file, p, status = 200) => {
+    if (/\.html?$/i.test(p) && status === 200 && ctx && shouldCount(req)) ctx.waitUntil(recordView(env, slug));
+    return new Response(req.method === "HEAD" ? null : file.value, {
+      status,
+      headers: {
+        "content-type": file.type,
+        "cache-control": /\.html?$/i.test(p) ? "public, max-age=60" : "public, max-age=3600",
+        ...headersFor(rules, sitePath),
+        ...SITE_SEC,
+      },
+    });
+  };
+
+  const applyRule = async (r) => {
+    if (REDIRECT_STATUSES.has(r.status)) {
+      if (!r.external && r.target.replace(/\/$/, "") === sitePath.replace(/\/$/, "")) return null; // self-loop
+      let loc = r.external ? r.target : `${url.origin}/s/${slug}${r.target}`;
+      if (!r.external && url.search && !loc.includes("?")) loc += url.search;
+      return new Response(null, { status: r.status, headers: { location: loc, "cache-control": "public, max-age=60", ...SITE_SEC } });
+    }
+    // 200 rewrite / 404 / 410: serve a file from inside the site
+    let t = r.target.replace(/^\//, "");
+    if (!t || t.endsWith("/")) t += "index.html";
+    const f = await getFile(env, slug, t) || (!/\.[a-z0-9]+$/i.test(t) ? await getFile(env, slug, t + ".html") : null);
+    if (f) return respond(f, t, r.status);
+    if (r.status === 410) return new Response("הדף הוסר", { status: 410, headers: { "content-type": "text/plain; charset=utf-8", ...SITE_SEC } });
+    return null;
+  };
+
+  // 1) forced rules ("!") win over existing files
+  const tryRules = async (onlyForced) => {
+    for (let r = matchRedirect(rules, sitePath, onlyForced); r; r = matchRedirect(rules, sitePath, onlyForced, r.index + 1)) {
+      const res = await applyRule(r);
+      if (res) return res;
+    }
+    return null;
+  };
+  const forced = await tryRules(true);
+  if (forced) return forced;
+
+  // 2) real files
   const tryKeys = (!path || path.endsWith("/")) ? [path + "index.html"] : [path, path + ".html", path + "/index.html"];
   for (const p of tryKeys) {
-    const { value, metadata } = await env.SITES.getWithMetadata(`f:${slug}:${p}`, "arrayBuffer");
-    if (value) {
-      if (p === path + "/index.html") return Response.redirect(new URL(req.url).href.replace(/\/?(\?.*)?$/, "/$1"), 301);
-      if (/\.html?$/i.test(p) && ctx && shouldCount(req)) ctx.waitUntil(recordView(env, slug));
-      return new Response(req.method === "HEAD" ? null : value, {
-        headers: {
-          "content-type": (metadata && metadata.t) || typeOf(p),
-          "cache-control": /\.html?$/i.test(p) ? "public, max-age=60" : "public, max-age=3600",
-          ...SITE_SEC,
-        },
-      });
+    const f = await getFile(env, slug, p);
+    if (f) {
+      if (p === path + "/index.html") return Response.redirect(url.href.replace(/\/?(\?.*)?$/, "/$1"), 301);
+      return respond(f, p);
     }
   }
-  const nf = await env.SITES.get(`f:${slug}:404.html`, "arrayBuffer");
-  if (nf) return new Response(nf, { status: 404, headers: { "content-type": "text/html; charset=utf-8", ...SITE_SEC } });
+
+  // 3) normal rules (only when no file matched — like Netlify)
+  const ruled = await tryRules(false);
+  if (ruled) return ruled;
+
+  // 4) not found
+  const nf = await getFile(env, slug, "404.html");
+  if (nf) return respond(nf, "404.html", 404);
   const exists = await env.SITES.get("m:" + slug);
   return new Response(exists ? "הדף לא נמצא" : "האתר לא קיים", { status: 404, headers: { "content-type": "text/plain; charset=utf-8", ...SITE_SEC } });
 }
+const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 
 // ---------- admin page ----------
 function adminPage(env) {
@@ -498,6 +573,35 @@ export default {
 
       // ----- plan & purchase (any user) -----
       if (p === "/api/me/plan" && req.method === "GET") return json(await planFor(env, user));
+      // owner: view / edit rules
+      const rm2 = p.match(/^\/api\/sites\/([a-z0-9-]+)\/rules$/);
+      if (rm2) {
+        const slug = rm2[1];
+        const meta = await env.SITES.get("m:" + slug, "json");
+        if (!meta) return json({ error: "לא נמצא" }, 404);
+        if (meta.owner !== user.sub && !user.admin) return json({ error: "זה לא האתר שלך" }, 403);
+        if (req.method === "GET") {
+          return json({
+            redirects: (await env.SITES.get(`f:${slug}:_redirects`)) || "",
+            headers: (await env.SITES.get(`f:${slug}:_headers`)) || "",
+          });
+        }
+        if (req.method === "POST") {
+          let b = {};
+          try { b = await req.json(); } catch {}
+          const red = String(b.redirects || "").slice(0, 20000), hdr = String(b.headers || "").slice(0, 20000);
+          const files = new Set(meta.files);
+          for (const [name, text] of [["_redirects", red], ["_headers", hdr]]) {
+            if (text.trim()) { await env.SITES.put(`f:${slug}:${name}`, text, { metadata: { t: "text/plain; charset=utf-8" } }); files.add(name); }
+            else { await env.SITES.delete(`f:${slug}:${name}`); files.delete(name); }
+          }
+          meta.files = [...files];
+          await env.SITES.put("m:" + slug, JSON.stringify(meta), { metadata: { name: meta.name, created: meta.created, size: meta.size, count: meta.files.length, owner: meta.owner, ownerEmail: meta.ownerEmail } });
+          const r = await saveRules(env, slug, red, hdr);
+          return json({ ok: true, count: r.count, errors: r.errors });
+        }
+      }
+
       // owner: manage a site's data
       const om = p.match(/^\/api\/sites\/([a-z0-9-]+)\/(data|counters|stats)(?:\/([^/]+))?(?:\/(\d+))?$/);
       if (om) {

@@ -109,6 +109,33 @@ ${code(`
 </script>
 `)}
 
+<h2 id="rules">כללי הפניה וכותרות (כמו ב-Netlify)</h2>
+<p>ליד כל אתר יש כפתור <b>כללים</b>. אפשר גם להעלות עם האתר קבצים בשם <code>_redirects</code> ו-<code>_headers</code>, בדיוק כמו ב-Netlify.</p>
+<p><b>הפניות</b> (<code>_redirects</code>): כל שורה היא <code>מאיפה  לאן  קוד</code>.</p>
+${code(`
+/old-page        /new-page          301   # הפניה קבועה
+/blog/:id        /posts/:id         302   # עם משתנה
+/docs/*          /help/:splat             # כל מה שמתחת לתיקייה
+/insta           https://instagram.com/me 302  # הפניה לאתר אחר
+/*               /index.html        200   # אפליקציית עמוד אחד (React / Vue)
+/*               /404.html          404   # דף "לא נמצא" משלכם
+/home            /                  301!  # ! = גם אם הקובץ קיים
+`)}
+<ul>
+<li>הכללים נבדקים מלמעלה למטה, והראשון שמתאים מנצח.</li>
+<li>כמו ב-Netlify, כלל לא חל על כתובת שיש לה קובץ אמיתי, אלא אם מוסיפים <code>!</code> אחרי הקוד.</li>
+<li>קודים נתמכים: 301, 302, 303, 307, 308, 200 (הצגת דף אחר בלי לשנות כתובת), 404, 410.</li>
+<li>הפניה לאתר חיצוני אפשרית רק עם 301/302. תנאים לפי מדינה, שפה או פרמטרים לא נתמכים.</li>
+</ul>
+<p><b>כותרות</b> (<code>_headers</code>): שורת נתיב, ומתחתיה כותרות עם הזחה.</p>
+${code(`
+/images/*
+  Cache-Control: public, max-age=86400
+/*
+  X-Robots-Tag: noindex
+`)}
+<p>מטעמי אבטחה אפשר להגדיר רק כותרות בטוחות, כמו Cache-Control, X-Robots-Tag, Referrer-Policy, Access-Control-Allow-Origin, Link ו-Content-Language.</p>
+
 <h2>חשוב לדעת</h2>
 <ul>
 <li><b>כל אחד יכול לכתוב.</b> מה שמבקרים שולחים הוא קלט לא מהימן. הציגו אותו תמיד עם <code>textContent</code> ולא עם <code>innerHTML</code>, אחרת מישהו יוכל להזריק קוד לאתר.</li>

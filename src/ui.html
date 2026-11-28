@@ -131,6 +131,16 @@
   .bars i{flex:1;background:var(--accent);min-height:2px}
   .bars i.z{background:var(--line)}
 
+  /* rules editor */
+  .rules textarea{width:100%;min-height:130px;background:var(--panel);border:1px solid var(--line2);border-radius:var(--r);padding:10px 12px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px;line-height:1.7;direction:ltr;text-align:left;resize:vertical;transition:border-color var(--ease)}
+  .rules textarea:focus{outline:none;border-color:var(--accent)}
+  .rules .lbl{display:flex;justify-content:space-between;align-items:baseline;margin:14px 0 6px;font-weight:500}
+  .rules .lbl code,.ltr{font-family:ui-monospace,monospace;font-size:13px;direction:ltr;unicode-bidi:isolate}
+  .chips{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 4px}
+  .chip{background:transparent;border:1px solid var(--line2);border-radius:4px;padding:3px 9px;font-size:13px;color:var(--muted);transition:border-color var(--ease),color var(--ease)}
+  .chip:hover{border-color:var(--text);color:var(--text)}
+  .errs{color:var(--warn);font-size:13px;margin:8px 0 0;padding-inline-start:18px}
+
   /* login, notices, footer */
   .login{max-width:460px}
   #gbtn{display:flex;justify-content:flex-start;margin-top:24px;min-height:44px}
@@ -435,6 +445,60 @@ function showReport(r){
   }
 }
 
+/* ---------- rules editor (Netlify-style _redirects / _headers) ---------- */
+const RULE_EXAMPLES = [
+  ["אפליקציית עמוד אחד", "r", "/*    /index.html    200"],
+  ["הפניה מדף ישן", "r", "/old-page    /new-page    301"],
+  ["דף 404 משלכם", "r", "/*    /404.html    404"],
+  ["קישור קצר החוצה", "r", "/insta    https://instagram.com/USERNAME    302"],
+  ["מטמון לתמונות", "h", "/images/*\n  Cache-Control: public, max-age=86400"],
+  ["הסתרה מגוגל", "h", "/*\n  X-Robots-Tag: noindex"],
+];
+async function toggleRules(card, slug){
+  const old = card.querySelector(".rules");
+  if (old) { old.remove(); return; }
+  const P = el("div","datap rules","טוען…"); card.appendChild(P);
+  const r = await api("/api/sites/" + slug + "/rules");
+  P.textContent = "";
+  if (!r.ok) { P.textContent = r.data.error || "שגיאה"; return; }
+  const intro = el("div","small");
+  intro.append("כללים בפורמט של Netlify: הפניות, כתובות יפות ואפליקציות עמוד אחד, בלי לשנות את הקוד. אפשר גם להעלות קבצי ", el("span","ltr","_redirects"), " ו-", el("span","ltr","_headers"), " יחד עם האתר.");
+  P.appendChild(intro);
+  const chips = el("div","chips");
+  const lr = el("div","lbl"); lr.appendChild(el("span", null, "הפניות")); lr.appendChild(el("code", null, "_redirects"));
+  const tr = el("textarea"); tr.wrap = "off"; tr.value = r.data.redirects; tr.placeholder = "/old    /new    301"; tr.spellcheck = false;
+  const lh = el("div","lbl"); lh.appendChild(el("span", null, "כותרות")); lh.appendChild(el("code", null, "_headers"));
+  const th = el("textarea"); th.wrap = "off"; th.value = r.data.headers; th.placeholder = "/*\n  Cache-Control: public, max-age=600"; th.spellcheck = false; th.style.minHeight = "90px";
+  for (const [label, kind, text] of RULE_EXAMPLES) {
+    const c = el("button","chip", "+ " + label);
+    c.onclick = () => {
+      const t = kind === "r" ? tr : th;
+      const lines = t.value.replace(/\s*$/, "").split("\n").filter((l, i, a) => l || i < a.length - 1);
+      // specific redirect rules must come before a catch-all "/*" rule, or they never run
+      const catchAll = kind === "r" && !text.startsWith("/*") ? lines.findIndex(l => /^\/\*\s/.test(l.trim())) : -1;
+      if (catchAll >= 0) lines.splice(catchAll, 0, text); else lines.push(...text.split("\n"));
+      t.value = lines.filter(Boolean).join("\n") + "\n"; t.focus();
+    };
+    chips.appendChild(c);
+  }
+  P.appendChild(chips);
+  P.append(lr, tr, lh, th);
+  const row = el("div","row");
+  const save = el("button","btn sm","שמירת כללים");
+  const help = el("a","lnk","מה אפשר לכתוב כאן? ←"); help.href = "/docs#rules"; help.target = "_blank"; help.rel = "noopener"; help.style.alignSelf = "center";
+  row.append(save, help);
+  const msg = el("div","status"); const errs = el("ul","errs");
+  P.append(row, msg, errs);
+  save.onclick = async () => {
+    save.disabled = true; msg.className = "status"; msg.textContent = "שומר…"; errs.innerHTML = "";
+    const res = await api("/api/sites/" + slug + "/rules", {method:"POST", headers:{"content-type":"application/json"}, body: JSON.stringify({redirects: tr.value, headers: th.value})});
+    save.disabled = false;
+    if (!res.ok) { msg.textContent = res.data.error || "שגיאה"; msg.className = "status err"; return; }
+    msg.textContent = res.data.count ? "נשמר. " + res.data.count + " כללים פעילים (ייכנסו לתוקף תוך דקה)." : "נשמר. אין כללים פעילים.";
+    for (const e of res.data.errors || []) errs.appendChild(el("li", null, e));
+  };
+}
+
 /* ---------- stats panel ---------- */
 async function toggleStats(card, slug){
   const old = card.querySelector(".statp");
@@ -551,14 +615,15 @@ async function loadList(){
     const el = document.createElement("div"); el.className = "site";
     el.innerHTML = '<div class="info"><div class="name"></div><div class="meta"></div></div>'
       + '<a class="btn sm ghost" target="_blank" rel="noopener">פתיחה</a>'
-      + '<button class="btn sm ghost">קישור</button><button class="btn sm ghost">סטטיסטיקה</button><a class="btn sm ghost wa" target="_blank" rel="noopener">וואטסאפ</a><button class="btn sm ghost">נתונים</button><button class="btn sm ghost">עדכון</button><button class="btn sm ghost danger">מחיקה</button>'
+      + '<button class="btn sm ghost">קישור</button><button class="btn sm ghost">סטטיסטיקה</button><a class="btn sm ghost wa" target="_blank" rel="noopener">וואטסאפ</a><button class="btn sm ghost">נתונים</button><button class="btn sm ghost">כללים</button><button class="btn sm ghost">עדכון</button><button class="btn sm ghost danger">מחיקה</button>'
       + (ME && ME.admin && !s.mine ? '<button class="btn sm ghost danger">חסימת המשתמש</button>' : '');
     el.querySelector(".name").textContent = s.name || s.slug;
     el.querySelector(".meta").textContent = "/s/" + s.slug + "/  ·  " + fmtSize(s.size||0) + "  ·  " + fmtDate(s.created);
     if (ME && ME.admin && !s.mine && s.ownerEmail) { const o=document.createElement("div"); o.className="meta owner"; o.textContent = "הועלה ע״י " + s.ownerEmail; el.querySelector(".info").appendChild(o); }
     el.querySelector("a").href = s.url;
     el.querySelector("a.wa").href = waLink(s.name, s.url);
-    const [bl, bstat, bdata, bu, bd, bb] = el.querySelectorAll("button");
+    const [bl, bstat, bdata, brules, bu, bd, bb] = el.querySelectorAll("button");
+    brules.onclick = () => toggleRules(el, s.slug);
     bstat.title = "סטטיסטיקה";
     bstat.onclick = () => toggleStats(el, s.slug);
     bdata.onclick = () => toggleData(el, s.slug);
