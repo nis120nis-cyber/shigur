@@ -348,6 +348,8 @@ async function handleUpload(req, env, url, user) {
   for (const e of rulesReport.errors) report.warnings.push("כללים: " + e);
   if (rulesReport.count) report.fixes.push(`${rulesReport.count} כללי הפניה וכותרות הופעלו (_redirects / _headers)`);
 
+  // sites that ship their own sitemap.xml are listed in the root robots.txt
+  if (files["sitemap.xml"]) await env.SITES.put("sm:" + slug, "1"); else await env.SITES.delete("sm:" + slug);
   const meta = { slug, name: name || slug, created: Date.now(), files: paths, size: total, owner, ownerEmail };
   await env.SITES.put("m:" + slug, JSON.stringify(meta), {
     metadata: { name: meta.name, created: meta.created, size: total, count: paths.length, owner, ownerEmail },
@@ -356,6 +358,23 @@ async function handleUpload(req, env, url, user) {
   if (recent) { recent.push(Date.now()); await env.SITES.put("cl:" + user.sub, JSON.stringify(recent)); }
 
   return json({ ok: true, slug, url: `${url.origin}/s/${slug}/`, name: meta.name, report });
+}
+
+// robots.txt: hosted sites (/s/) are open to all crawlers, including AI search crawlers;
+// every site that uploaded its own sitemap.xml gets a Sitemap line
+async function robotsTxt(env, origin) {
+  let body = "User-agent: *\nDisallow: /\nAllow: /s/\nAllow: /privacy\nAllow: /terms\nAllow: /docs\n";
+  try {
+    const lines = [];
+    let cursor;
+    do {
+      const r = await env.SITES.list({ prefix: "sm:", cursor });
+      for (const k of r.keys) lines.push(`Sitemap: ${origin}/s/${k.name.slice(3)}/sitemap.xml`);
+      cursor = r.list_complete ? null : r.cursor;
+    } while (cursor && lines.length < 5000);
+    if (lines.length) body += "\n" + lines.join("\n") + "\n";
+  } catch {}
+  return new Response(body, { headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "public, max-age=3600" } });
 }
 
 async function deleteFiles(env, slug, meta) {
@@ -369,6 +388,7 @@ async function deleteSite(env, slug, user) {
   await deleteFiles(env, slug, meta);
   await env.SITES.delete("m:" + slug);
   await env.SITES.delete("r:" + slug);
+  await env.SITES.delete("sm:" + slug);
   invalidate(slug);
   await deleteSiteData(env, slug);
   const list = await userSites(env, meta.owner);
@@ -531,7 +551,7 @@ export default {
     if (p === "/privacy" || p === "/terms") {
       return new Response(p === "/privacy" ? PRIVACY : TERMS, { headers: { "content-type": "text/html; charset=utf-8", "content-security-policy": "default-src 'none'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; frame-ancestors 'none'", ...BASE_SEC, "x-robots-tag": "index" } });
     }
-    if (p === "/robots.txt") return new Response("User-agent: *\nDisallow: /\nAllow: /s/\nAllow: /privacy\nAllow: /terms\nAllow: /docs\n", { headers: { "content-type": "text/plain" } });
+    if (p === "/robots.txt") return robotsTxt(env, url.origin);
 
     if (p.startsWith("/api/")) {
       if (p === "/api/status" && req.method === "GET") {
