@@ -108,3 +108,21 @@ test('leaving the frame counts out-of-frame time', () => {
   run(p, hold(person(), 1), 20);
   assert.equal(p.outOfFrameS, 0);
 });
+
+test('take-off: a fast upward move fires the jump early, before the hips reach the top', () => {
+  const p = calibrated();
+  run(p, hold(person(), 10));
+  const T = 0.18, out: Signal[] = [];
+  // hips rise 0.1 T per frame at 30 fps (3 T/s): the old height threshold (0.2 T) would need 2+ frames more
+  for (let i = 1; i <= 4; i++) {
+    out.push(...p.update(person({ hipY: 0.6 - T * 0.1 * i }), 11 + i / 30, 1 / 30));
+    if (out.includes('jump')) { assert.ok(i <= 2, `jump fired on frame ${i}`); return; }
+  }
+  assert.fail('no jump on take-off');
+});
+
+test('slow swaying does not fire a jump', () => {
+  const p = calibrated();
+  const frames = Array.from({ length: 120 }, (_, i) => person({ hipY: 0.6 - Math.abs(Math.sin(i / 10)) * 0.18 * 0.12 }));
+  assert.equal(run(p, frames).includes('jump'), false);
+});

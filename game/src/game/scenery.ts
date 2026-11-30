@@ -18,7 +18,7 @@ const fbm = (x: number, y: number, p: number) => noise(x, y, p) * 0.6 + noise(x 
 /* ---------- painted canyon wall (one side, one segment) ---------- */
 const STRATA = ['#7a2f1e', '#a8432a', '#c8642f', '#d9823f', '#e3a463', '#c8642f', '#b0502b', '#e9b77a', '#d78b4c', '#f0c58c'];
 export function canyonWall(len: number, side: 1 | -1, innerX: number) {
-  const nz = 48, ny = 26, H = 22;
+  const nz = 32, ny = 18, H = 22;
   const geo = new THREE.BufferGeometry();
   const pos: number[] = [], col: number[] = [], idx: number[] = [];
   const c = new THREE.Color();

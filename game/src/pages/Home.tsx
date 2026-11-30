@@ -4,6 +4,7 @@ import { Lock } from 'lucide-preact';
 import { store, GAMES, localDate } from '../data/store';
 import { Button, Chip, SelectChip, GoalCard, GameCard, Carousel, Medal, formatTime } from '../ui';
 import { CanyonArt, PlainArt } from '../ui/art';
+import { TvButton } from '../ui/TvHelp';
 
 const WEEK = ['א', 'ב', 'ג', 'ד', 'ה', 'ו', 'ש'];
 
@@ -40,6 +41,7 @@ export function Home() {
       <header class="home__top">
         <SelectChip label="אורך האימון היומי" value={len} options={[5, 10, 20]} unit="דק׳"
           onChange={v => { setLen(v); s.setSessionMin(v); }} />
+        <TvButton />
         <Chip kind="streak">{streak} {streak === 1 ? 'יום' : 'ימים'} ברצף</Chip>
       </header>
 

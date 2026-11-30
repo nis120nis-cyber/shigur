@@ -226,8 +226,10 @@ export class Runner {
   state: RunState = { score: 0, coins: 0, lives: 3, distance: 0, speed: 12, over: false };
 
   constructor(private host: HTMLElement, private opts: RunnerOptions = {}) {
-    this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    // phones: render at a capped resolution and skip MSAA, so the pose model gets the GPU time it needs
+    const phone = matchMedia('(pointer: coarse)').matches;
+    this.renderer = new THREE.WebGLRenderer({ antialias: !phone, powerPreference: 'high-performance' });
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, phone ? 1.25 : 2));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -241,7 +243,7 @@ export class Runner {
     s.add(new THREE.HemisphereLight(0xffe2c4, 0x8a4a5a, 1.35));
     this.sun.position.set(-6, 14, -10);
     this.sun.castShadow = true;
-    this.sun.shadow.mapSize.set(2048, 2048);
+    this.sun.shadow.mapSize.set(phone ? 1024 : 2048, phone ? 1024 : 2048);
     Object.assign(this.sun.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14, near: 1, far: 60 });
     this.sun.shadow.bias = -0.0005;
     s.add(this.sun, this.sun.target);

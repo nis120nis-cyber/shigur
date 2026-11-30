@@ -68,7 +68,9 @@ export class PoseSignals {
   activeS = 0;
   outOfFrameS = 0;
   private cal: Body[] = [];
-  private fHipY = new OneEuro(); private fShX = new OneEuro();
+  // light smoothing: responsive first (latency matters more than a little jitter)
+  private fHipY = new OneEuro(3, 1.2); private fShX = new OneEuro(2.5, 1);
+  private prevHipRaw?: number; private prevT?: number;
   private airborne = false; private ducking = false; private duckSince = 0;
   private lastJump = -9; private leanSide: -1 | 0 | 1 = 0;
   private handsSince = -1; private handsFired = false;
@@ -76,7 +78,7 @@ export class PoseSignals {
   private o: Required<SignalOptions>;
 
   constructor(opts: SignalOptions = {}) {
-    this.o = { jump: 0.22, duck: 0.3, lean: 0.4, leanBack: 0.22, mirror: true, ...opts };
+    this.o = { jump: 0.2, duck: 0.26, lean: 0.32, leanBack: 0.18, mirror: true, ...opts };
   }
 
   /** Add a standing frame. Returns progress 0..1; ready when 1. */
@@ -125,13 +127,18 @@ export class PoseSignals {
     const dy = (hipY - B.hipY) / T; // negative = higher than standing
 
     // jump: hips rise above baseline, edge-triggered with a refractory period
-    if (!this.airborne && dy < -this.o.jump && t - this.lastJump > 0.4 && !handsUp) {
+    // take-off: the hips moving up fast fire the jump before they reach the top
+    const rawDy = (b.hip.y - B.hipY) / T;
+    const upSpeed = this.prevHipRaw !== undefined && this.prevT !== undefined && t > this.prevT ? (this.prevHipRaw - b.hip.y) / T / (t - this.prevT) : 0;
+    this.prevHipRaw = b.hip.y; this.prevT = t;
+    const takeOff = upSpeed > 2.4 && rawDy < -0.07;
+    if (!this.airborne && (dy < -this.o.jump || takeOff) && t - this.lastJump > 0.4 && !handsUp) {
       this.airborne = true; this.lastJump = t; out.push('jump');
     } else if (this.airborne && dy > -this.o.jump * 0.4) this.airborne = false;
 
     // duck: hips drop below baseline for 120 ms
     if (dy > this.o.duck) {
-      if (!this.ducking) { if (!this.duckSince) this.duckSince = t; if (t - this.duckSince >= 0.12) { this.ducking = true; out.push('duck'); } }
+      if (!this.ducking) { if (!this.duckSince) this.duckSince = t; if (t - this.duckSince >= 0.06) { this.ducking = true; out.push('duck'); } }
     } else { this.duckSince = 0; if (dy < this.o.duck * 0.6) this.ducking = false; }
 
     // lean: shoulders shift sideways, with hysteresis. The camera image is mirrored for the player.

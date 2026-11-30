@@ -2,6 +2,8 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Camera, Heart, Hand, Zap, House } from 'lucide-preact';
 import { Silhouette } from '../ui/art';
+import { TvButton } from '../ui/TvHelp';
+const DEBUG = new URLSearchParams(location.search).has('debug');
 import { Runner, type RunState } from '../game/runner3d';
 import { openCamera, loadPose, track, stopCamera, BONES, type CamError, type PoseFrame } from '../pose/detector';
 
@@ -46,6 +48,7 @@ export function Play() {
   const [cue, setCue] = useState('');
   const [paused, setPaused] = useState(false);
   const [fps, setFps] = useState(0);
+  const [inferMs, setInferMs] = useState(0);
   const [st, setSt] = useState<RunState>({ score: 0, coins: 0, lives: 3, distance: 0, speed: 0, over: false });
   const [hit, setHit] = useState(0);
   const [pop, setPop] = useState(0);
@@ -64,7 +67,7 @@ export function Play() {
       const handle = (f: PoseFrame) => {
         const p = sig.current, ph = phaseRef.current;
         draw(canvas.current!, video.current!, f.landmarks);
-        setFps(Math.round(f.fps));
+        setFps(Math.round(f.fps)); if (DEBUG) setInferMs(Math.round(f.inferMs ?? 0));
         const pl = placement(f.landmarks);
         if (ph === 'setup' || ph === 'calibrating') {
           setPlace(pl);
@@ -170,6 +173,8 @@ export function Play() {
     <div class="run play" dir="rtl">
       <div class="run__stage" ref={stage} />
       {!inGame && <div class="play__bg" aria-hidden="true" />}
+      {(phase === 'intro' || showCam) && <TvButton />}
+      {DEBUG && <div class="play__debug">{fps} fps · זיהוי {inferMs} ms</div>}
 
       {/* camera: full screen during setup, picture-in-picture during play */}
       <div class={`cam ${showCam ? 'cam--full' : inGame ? 'cam--pip' : 'cam--hidden'}`}>

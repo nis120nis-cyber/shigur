@@ -2,7 +2,7 @@
 import { FilesetResolver, PoseLandmarker, type NormalizedLandmark } from '@mediapipe/tasks-vision';
 
 export type CamError = 'denied' | 'notFound' | 'insecure' | 'unsupported' | 'busy' | 'unknown';
-export interface PoseFrame { landmarks?: NormalizedLandmark[]; t: number; dt: number; fps: number }
+export interface PoseFrame { landmarks?: NormalizedLandmark[]; t: number; dt: number; fps: number; inferMs?: number }
 
 const BASE = import.meta.env.BASE_URL + 'mediapipe/';
 
@@ -11,7 +11,7 @@ export async function openCamera(video: HTMLVideoElement): Promise<MediaStream> 
   if (!navigator.mediaDevices?.getUserMedia) throw err('unsupported');
   try {
     const stream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 } },
+      video: { facingMode: 'user', width: { ideal: 480 }, height: { ideal: 360 }, frameRate: { ideal: 30 } },
       audio: false,
     });
     video.srcObject = stream;
@@ -44,16 +44,18 @@ export function loadPose(): Promise<PoseLandmarker> {
 
 /** Runs detection on every new camera frame, independent of the render loop. Returns a stop function. */
 export function track(video: HTMLVideoElement, pose: PoseLandmarker, onFrame: (f: PoseFrame) => void): () => void {
-  let stopped = false, last = performance.now(), fps = 0, lastVideoTime = -1;
+  let stopped = false, last = performance.now(), fps = 0, lastVideoTime = -1, inferMs = 0;
   const tick = () => {
     if (stopped) return;
     const now = performance.now();
     if (video.readyState >= 2 && video.currentTime !== lastVideoTime) {
       lastVideoTime = video.currentTime;
+      const t0 = performance.now();
       const res = pose.detectForVideo(video, now);
+      inferMs = inferMs ? inferMs * 0.9 + (performance.now() - t0) * 0.1 : performance.now() - t0;
       const dt = (now - last) / 1000; last = now;
       fps = fps ? fps * 0.9 + (1 / Math.max(dt, 1e-3)) * 0.1 : 1 / Math.max(dt, 1e-3);
-      onFrame({ landmarks: res.landmarks[0], t: now / 1000, dt, fps });
+      onFrame({ landmarks: res.landmarks[0], t: now / 1000, dt, fps, inferMs });
     }
     schedule();
   };
