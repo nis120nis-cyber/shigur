@@ -1,0 +1,26 @@
+feature,area,priority,original,clone,notes
+Camera permission request with clear explanation,onboarding,must,yes,no,"original asks for camera on iOS; ours asks in the browser"
+Setup guide: prop phone and step back until full body is in frame,onboarding,must,yes,no,"description step 2"
+Calibration: detect full body and stance before starting,onboarding,must,inferred,no,"needed for any pose-controlled game"
+Run in place to move forward,gameplay,must,yes,no,"description: run"
+Jump to clear low obstacles,gameplay,must,yes,no,"description: jump"
+Duck/squat to pass under high obstacles,gameplay,must,yes,no,"description: duck"
+Lean or step left/right to change lane,gameplay,should,inferred,no,"common in the genre; confirm from screenshots"
+Endless run with rising difficulty,gameplay,must,inferred,no,
+Score and distance HUD,gameplay,must,inferred,no,
+Lives or hit feedback when colliding,gameplay,must,inferred,no,
+Pause when the player leaves the frame,gameplay,must,inferred,no,"safety + fairness"
+Game over / results screen (score time calories),results,must,inferred,no,"Health & Fitness category implies workout stats"
+Calorie estimate from movement and time,results,should,inferred,no,"estimate only; label it as such"
+Play on phone screen,platform,must,yes,no,
+Show on TV (cast or second screen),platform,should,yes,no,"original casts from iOS; ours: browser cast/AirPlay or a second-screen pairing link"
+Sound effects and music,feel,should,inferred,no,"original music and sfx only"
+Personal best and history,progress,should,inferred,no,
+Leaderboard,progress,could,unknown,no,"shigur per-site database fits this"
+Multiple worlds or levels,content,could,inferred,no,"our own worlds; never the original's levels or art"
+Daily challenge / streaks,progress,could,unknown,no,
+Account sign-in,accounts,could,inferred,no,"needed only once there is a subscription"
+Free trial then subscription,payments,should,yes,no,"original: 3-day trial then subscription; later stage (replica-backend)"
+Hebrew + English UI,i18n,should,no,no,"original is English only; gap we can win on"
+Original's name characters art levels and music,brand,skip,yes,skip,"owned by the original; we build our own world"
+Original's viral social following,growth,skip,yes,skip,"the audience is not part of the product"
