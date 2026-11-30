@@ -1,122 +1,141 @@
-# Recon map: Immersive Workout (iOS) → our own camera-controlled workout game (web)
+# Recon map: Immersive Workout (iOS) → our own camera workout-games app (web)
 
-Scope: the core loop only — camera setup, a pose-controlled endless run
-(run / jump / duck), and the results screen. Subscription comes later.
-For: home fitness for families and individuals (to confirm). Our own world,
-name and art; this is a game in the same genre, not a recreation.
+Scope: the core loop — setup, a home hub with a daily 5-minute goal and
+streak, one pose-controlled game (lane runner) end to end, results. More
+games, reminders and the subscription come after.
+For: short daily home workouts for adults and families (to confirm). Our own
+name, world, characters and art: a product in the same genre, not a recreation.
 Date: 2026-11-30
 
 ## Sources
 
 | # | source | URL | notes |
 | --- | --- | --- | --- |
-| 1 | App Store listing (IL) | https://apps.apple.com/il/app/immersive-workout/id6755501310 | read via the public iTunes lookup API |
-| 2 | Developer site | https://immersiveworkouts.com | not read yet (host not allowed) |
-| 3 | Terms of Use | https://immersiveworkouts.com/terms | not read yet; check before using an account |
-| 4 | Privacy Policy | https://immersiveworkouts.com/privacy | not read yet |
-| 5 | App Store screenshots (6 iPhone, 6 iPad) | is1-ssl.mzstatic.com | not viewed yet (host not allowed) |
+| 1 | App Store listing (IL) | https://apps.apple.com/il/app/immersive-workout/id6755501310 | via the public iTunes lookup API |
+| 2 | App Store screenshots ×6 | is1-ssl.mzstatic.com | saved to `replica/screens/` (gitignored, reference only) |
+| 3 | Marketing site | https://immersiveworkouts.com | how it works, games, FAQ, price |
+| 4 | Terms of Use | https://immersiveworkouts.com/terms | §licence forbids copying, derivative works and reverse engineering by users |
+| 5 | Privacy Policy | https://immersiveworkouts.com/privacy | camera processed on device |
 
-What the listing says (paraphrased): Games / Family / Health & Fitness, free
-download with a 3-day free trial and then a subscription, English only, iOS
-16.4+, 97 MB, version 2.3.8 (2026-11-24), first released 2025-12-11, one
-rating (5★). Play: cast to the TV or play on the phone, prop the phone up so
-the camera sees you, then run, jump and duck — the body is the controller.
+**Terms check:** the terms bind people who use the app. We did not use an
+account or the app, only public pages and store screenshots, and we rebuild
+features and patterns, not its code, art, text or content. Keep it that way:
+nobody on this project installs it to study it.
 
-Confidence: the listing is thin. Screens below are inferred from the
-description and the genre; they get confirmed once the screenshots are read.
+What the public sources say: iPhone only, English only, iOS 16.4+. Prop the
+phone up a few steps back, play on the TV via AirPlay / Apple TV / Chromecast /
+Google TV, or on the phone alone. Moves are read on the phone, nothing is
+recorded or sent. Five games, each a different workout, rounds of 1–3
+minutes, built as "a few minutes a day". Free 3 days, then $19.99/year. Site
+claims 36,301 rounds by 5,764 players in 151 countries and 4.6★ on the US
+store (4 Nov 2026). Kids can play with an adult around; terms say 13+.
 
 ## Core loop
 
-Stand in front of the phone, move your body to dodge obstacles in a running
-game, and get a workout without noticing.
+Each morning, play a couple of 1–3 minute movement games until the 5-minute
+ring fills, the day gets stamped, and the streak grows.
 
 ## Screens
 
 | ID | screen | how to reach | purpose | key components | states |
 | --- | --- | --- | --- | --- | --- |
-| S01 | Welcome | first open | pitch + start | hero, primary button | first run, returning |
-| S02 | Camera permission | from S01 | explain and request camera | explainer, button | prompt, granted, denied, no camera |
-| S03 | Setup / placement | after S02 | prop phone, step back | live camera preview, body outline, tips | no person, partial body, too close, ready |
-| S04 | Calibration | after S03 | read stance and height | skeleton overlay, countdown | detecting, locked, lost |
-| S05 | Play | after S04 | the run | 3D/2D runner scene, HUD (score, distance, lives), small camera PiP | running, hit, paused (player out of frame), speed-up |
-| S06 | Pause | player leaves frame or taps | stop safely | overlay, resume / quit | — |
-| S07 | Results | game over | show the workout | score, time, est. calories, jumps/ducks count, best | new best, normal |
-| S08 | Cast / TV help | from S01 or S05 | show on the big screen | instructions per device | — |
-| S09 | Paywall | after trial (later) | subscribe | plans, trial note | trial active, expired |
+| S01 | Welcome | first open | pitch, start | hero, primary button | — |
+| S02 | Plan setup | after S01 | pick a daily time, show first week | time picker, week dots, plan card | — |
+| S03 | Camera permission | before first round | explain, request | explainer, button | prompt, granted, denied, no camera |
+| S04 | Home hub | app open | today's goal, pick a game, start | progress ring (x:xx of 5:00), streak chip, mode toggle (phone/TV), game cards with length, medal dots, "today not stamped" nudge, Start | not played, partial, stamped |
+| S05 | Setup / placement | Start | prop phone, step back | live preview, body outline, tips | no person, partial body, too close, ready |
+| S06 | Game intro | after S05 | big title + one-word cue | countdown, cue word | — |
+| S07 | Play (runner) | after S06 | the round | scene, HUD (score, time left), camera PiP | running, hit, paused (out of frame) |
+| S08 | Results | round ends | show score, medal, minutes added | score, medal, today x:xx of 5:00, "hands up to play again" | normal, new record |
+| S09 | Calendar | from S04 | month of stamped days | calendar grid, streak, bests per game | — |
+| S10 | TV help | mode toggle | cast instructions | per-device steps | — |
+| S11 | Paywall | after trial (later) | subscribe | plan, trial note | trial, expired |
 
 ## Flows
 
 ```
-F01 First workout
-    S01 -> S02 -> S03 -> S04 -> S05 -> S07
-    happy path taps: 2 (start, allow camera), then hands-free
-    edge: camera denied, low light, two people in frame, phone falls,
-          player too close, player leaves mid-run, slow device (low FPS)
+F01 First day
+    S01 -> S02 -> S04 -> S03 -> S05 -> S06 -> S07 -> S08 -> S04
+    taps: ~4, then hands-free in the round
+    edge: camera denied, low light, two people in frame, phone falls over,
+          too close, player walks away mid-round, slow device
 
-F02 Play again
-    S07 -> S04 (quick re-lock) -> S05 -> S07
-    happy path taps: 1
+F02 Daily habit
+    (reminder) -> S04 -> Start -> S05 -> S06 -> S07 -> S08
+    -> hands up -> S06 -> S07 -> S08 ... until 5:00 -> day stamped
+    taps: 1, then hands-up gestures only
 
 F03 Play on TV
-    S01 -> S08 -> (cast) -> S03 ...
-    edge: cast latency vs. camera on the phone
+    S04 mode toggle -> S10 -> cast -> F02
+    edge: lag between phone camera and TV picture
 ```
 
 ## Components
 
 | component | variants | states | used on |
 | --- | --- | --- | --- |
-| Button | primary, secondary, ghost | default, focus, disabled | S01 S02 S06 S07 S09 |
-| Camera preview | full, picture-in-picture | live, no signal | S03 S04 S05 |
-| Body outline / skeleton overlay | guide, live | ok, warning | S03 S04 |
-| Countdown | 3-2-1-Go | — | S04 |
-| HUD | score, distance, lives, speed | normal, hit flash | S05 |
-| Big readable text for distance viewing | — | — | S03–S07 |
-| Toast / hint | info, warning | — | S03 S05 |
+| Button | primary, secondary, ghost | default, focus, disabled | all |
+| Progress ring | daily goal | empty, partial, full | S04 S08 |
+| Streak chip | — | 0, active, broken | S04 S09 |
+| Game card | per game, with length + medal dots | locked, played, selected | S04 |
+| Medal | bronze, silver, gold, none | — | S04 S08 S09 |
+| Calendar grid | month | stamped, today, future | S09 |
+| Mode toggle | phone / TV | — | S04 |
+| Camera preview | full, PiP | live, no signal | S05 S07 |
+| Body outline / skeleton overlay | guide, live | ok, warning | S05 |
+| Countdown + cue word | — | — | S06 |
+| HUD | score, time left | normal, hit flash | S07 |
+| Toast / hint | info, warning | — | S05 S07 |
 
-Design note: everything is read from 2–3 m away, so huge type and high contrast.
+Design note: read from 2–3 m away — huge type, high contrast, bright flat
+colours. The original uses saturated orange / green / blue panels and a
+friendly white mascot; ours needs its own palette and mascot (replica-brand).
 
 ## Inferred data model
 
 ```
-Session   id, started_at, ended_at, score, distance, duration_s,
-          jumps, ducks, hits, est_calories, world_id
-          evidence: Health & Fitness category, game loop   confidence: medium
-Profile   id, name, height_cm (for calibration), weight_kg (optional, calories)
-          evidence: calorie estimates need it             confidence: guess
-Best      profile_id, world_id, best_score
-          confidence: guess
-Subscription  user_id, status (trial | active | expired), trial_ends_at
-          evidence: "3-day free trial, then a subscription" confidence: high
+Profile    id, name, daily_goal_s (300), reminder_time, mode (phone|tv),
+           lang (he|en)
+           evidence: S02 plan, S04 toggle          confidence: high
+Round      id, profile_id, game_id, started_at, duration_s, active_s,
+           score, medal (none|bronze|silver|gold), new_record
+           evidence: S04 "adds 2 min", S08          confidence: high
+DayStamp   profile_id, date, active_s, stamped (active_s >= goal)
+           evidence: S04 "today isn't stamped", S09 confidence: high
+Best       profile_id, game_id, score, medal         confidence: high
+Game       id, name, kind (cardio|rhythm|agility|arcade), length_s,
+           medal_thresholds                          confidence: medium
+Subscription  status (trial|active|expired), trial_ends_at  confidence: high
 ```
 
-Relationships: Profile 1-n Session; Profile 1-n Best; User 1-1 Subscription.
-For the first version all of this can live on the device; no server needed.
+Relationships: Profile 1-n Round, Profile 1-n DayStamp, Profile 1-n Best,
+Game 1-n Round. Streak = consecutive stamped days, derived. All of it can live
+on the device for v1.
 
 ## Feature matrix
 
-See `features.csv`. Must: 13, should: 8, could: 5, skip: 2.
+See `features.csv`. Must: 13, should: 12, could: 3, skip: 2.
 
 ## Out of scope (cannot or should not be cloned)
 
-- The original's name, characters, art, levels, music and look — we design
-  our own world.
-- Its viral social audience.
-- Native iOS casting APIs — on the web we use browser casting or a
-  second-screen link instead.
+- Its name, mascot, art, game names, levels, music and copy. Several of its
+  games also borrow the look of other famous games; we take only the movement
+  mechanic and design our own worlds.
+- Its player base.
+- Native AirPlay from a camera app: on the web we use browser casting or a
+  second-screen link.
 
 ## Size
 
-Screens 9, flows 3, entities 4. Hard parts:
-1. Reliable pose detection in the browser (MediaPipe Pose) at a playable
-   frame rate on mid-range phones, and turning landmarks into clean
-   jump / duck / run signals without false triggers.
-2. A runner that feels good with ~100–200 ms of camera latency (generous
-   hitboxes, telegraphed obstacles).
-3. TV play: camera on the phone, picture on the TV, without lag.
+Screens 11, flows 3, entities 6. Hard parts:
+1. Pose detection in the browser (MediaPipe Pose Landmarker) fast enough on
+   mid-range phones, and clean jump / squat / lean / hands-up signals without
+   false triggers.
+2. Game feel with ~100–200 ms of camera latency.
+3. TV mode: camera on the phone, picture on the TV, low lag.
 
-Size: M (a few weeks for a polished version; a playable prototype is days).
+Size: M overall. The scoped v1 (hub + daily goal + one game) is S–M: a
+playable prototype in days.
 
 Hosting note: shigur's hosted sites run in a CSP sandbox with an opaque
-origin; camera access from that sandbox must be tested before choosing it
-as the host (replica-architect).
+origin; camera access there must be tested before choosing it as the host.

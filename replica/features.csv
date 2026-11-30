@@ -1,26 +1,31 @@
 feature,area,priority,original,clone,notes
-Camera permission request with clear explanation,onboarding,must,yes,no,"original asks for camera on iOS; ours asks in the browser"
-Setup guide: prop phone and step back until full body is in frame,onboarding,must,yes,no,"description step 2"
-Calibration: detect full body and stance before starting,onboarding,must,inferred,no,"needed for any pose-controlled game"
-Run in place to move forward,gameplay,must,yes,no,"description: run"
-Jump to clear low obstacles,gameplay,must,yes,no,"description: jump"
-Duck/squat to pass under high obstacles,gameplay,must,yes,no,"description: duck"
-Lean or step left/right to change lane,gameplay,should,inferred,no,"common in the genre; confirm from screenshots"
-Endless run with rising difficulty,gameplay,must,inferred,no,
-Score and distance HUD,gameplay,must,inferred,no,
-Lives or hit feedback when colliding,gameplay,must,inferred,no,
-Pause when the player leaves the frame,gameplay,must,inferred,no,"safety + fairness"
-Game over / results screen (score time calories),results,must,inferred,no,"Health & Fitness category implies workout stats"
-Calorie estimate from movement and time,results,should,inferred,no,"estimate only; label it as such"
-Play on phone screen,platform,must,yes,no,
-Show on TV (cast or second screen),platform,should,yes,no,"original casts from iOS; ours: browser cast/AirPlay or a second-screen pairing link"
-Sound effects and music,feel,should,inferred,no,"original music and sfx only"
-Personal best and history,progress,should,inferred,no,
-Leaderboard,progress,could,unknown,no,"shigur per-site database fits this"
-Multiple worlds or levels,content,could,inferred,no,"our own worlds; never the original's levels or art"
-Daily challenge / streaks,progress,could,unknown,no,
-Account sign-in,accounts,could,inferred,no,"needed only once there is a subscription"
-Free trial then subscription,payments,should,yes,no,"original: 3-day trial then subscription; later stage (replica-backend)"
-Hebrew + English UI,i18n,should,no,no,"original is English only; gap we can win on"
-Original's name characters art levels and music,brand,skip,yes,skip,"owned by the original; we build our own world"
-Original's viral social following,growth,skip,yes,skip,"the audience is not part of the product"
+Camera permission request with clear explanation,onboarding,must,yes,no,"site: moves read on the phone, nothing recorded or sent"
+Setup guide: prop phone a few steps back with full body in frame,onboarding,must,yes,no,"site step 1"
+Calibration: detect full body before a round,onboarding,must,inferred,no,"needed by every pose game"
+First-run plan: pick a daily time and get a 5-minute plan,onboarding,should,yes,no,"shot 6: 'Your morning plan' + first week"
+Home hub with today's workout and game picker,hub,must,yes,no,"shot 3"
+Daily goal of 5 active minutes with progress ring,hub,must,yes,no,"shot 3: 0:00 of 5:00"
+Day is 'stamped' when the goal is met,habit,must,yes,no,"shot 3 and 6"
+Streak counter,habit,must,yes,no,"shot 5: day streak"
+Monthly calendar of stamped days,habit,should,yes,no,"shot 5"
+Personal best per game with medal tiers (bronze silver gold),progress,should,yes,no,"shot 3 and 5"
+New record celebration screen,progress,should,yes,no,"shot 5"
+Daily reminder notification at a chosen time,habit,should,yes,no,"shot 6; web push on the web"
+Phone mode vs TV mode toggle,platform,must,yes,no,"shot 3 'Phone mode'"
+Play on TV via AirPlay/Chromecast,platform,should,yes,no,"web: Cast/Presentation API or a second-screen link"
+Hands-up gesture to start or replay without touching the phone,controls,must,yes,no,"shot 5 'Hands up to play again'"
+Round length 1-3 minutes,gameplay,must,yes,no,"game cards show 1-3 min"
+Game 1: endless lane runner (lean jump squat),games,must,yes,no,"mechanic only; our own world and art, not a train-track runner look"
+Game 2: rhythm reach-squat-jump collect,games,should,yes,no,"mechanic only"
+Game 3: slice targets on the beat and duck hazards,games,could,yes,no,"mechanic only"
+Game 4: step under and head falling balls,games,could,yes,no,"mechanic only"
+Game 5: flap arms to fly through gaps,games,could,yes,no,"mechanic only; our own look, not a pipe-and-bird look"
+Score HUD and hit feedback,gameplay,must,inferred,no,
+Pause when the player leaves the frame,gameplay,must,inferred,no,
+Results screen (score active minutes medal),results,must,yes,no,
+Sound effects and music,feel,should,inferred,no,"original audio only"
+Free trial then yearly subscription,payments,should,yes,no,"original: 3 days free then $19.99/year; replica-backend later"
+Hebrew + English UI,i18n,should,no,no,"original is English only: a gap"
+Android and desktop support,platform,should,no,no,"original is iPhone only: a gap the web version wins"
+Original's name characters art game names levels and music,brand,skip,yes,skip,"owned by the original; several of its games also echo other famous games, which we avoid too"
+Original's player base and social following,growth,skip,yes,skip,"not part of the product"
