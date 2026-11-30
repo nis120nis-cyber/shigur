@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { canyonWall, ground, logBarrier, boulder, agave, human } from './scenery';
 import { backdropMesh } from './backdrop';
+import { loadRunner } from './model';
 
 export type Action = 'left' | 'right' | 'jump' | 'duck';
 export interface RunState { score: number; coins: number; lives: number; distance: number; speed: number; over: boolean }
@@ -215,7 +216,7 @@ export class Runner {
   private segments: THREE.Group[] = [];
   private obstacles: Obstacle[] = [];
   private coins: Coin[] = [];
-  private runner = human();
+  private runner: ReturnType<typeof human> = human();
   private r = rng(7);
   private raf = 0;
   private last = 0;
@@ -254,6 +255,14 @@ export class Runner {
     }
     s.add(this.runner.root);
     this.runner.root.rotation.y = Math.PI;
+    // swap in the real character once it has loaded; the procedural runner covers the wait (and any failure)
+    loadRunner().then(h => {
+      if (this.disposed) return;
+      h.root.rotation.y = Math.PI;
+      h.root.position.copy(this.runner.root.position);
+      s.remove(this.runner.root); s.add(h.root);
+      this.runner = h;
+    }).catch(e => console.warn('runner model not loaded, keeping the built-in runner', e));
     this.camera.position.set(0, 3.3, 5.8);
 
     // pre-fill the track so the first frame already has something to dodge
@@ -280,7 +289,9 @@ export class Runner {
   /** End the round now (timer ran out). */
   finish() { if (!this.state.over) { this.state.over = true; this.opts.onState?.({ ...this.state }); } }
 
+  private disposed = false;
   dispose() {
+    this.disposed = true;
     cancelAnimationFrame(this.raf); this.ro.disconnect();
     this.renderer.dispose(); this.renderer.domElement.remove();
   }
