@@ -139,3 +139,30 @@ playable prototype in days.
 
 Hosting note: shigur's hosted sites run in a CSP sandbox with an opaque
 origin; camera access there must be tested before choosing it as the host.
+
+## Addendum 2026-11-30: screens shared by the user
+
+Three screenshots the user sent from their own phone (not saved to the repo).
+Patterns observed, not assets:
+
+- **Paywall (S11) as the home screen once the trial ends:** session-length
+  picker ("20 min" dropdown), settings button, a horizontal carousel of
+  full-bleed game cards with page dots, a badge on the card for the day's
+  format ("First and last": play one run now, beat it at the end), local
+  price in shekels (3 days free, then ₪59.90 a year), a primary CTA
+  ("Unlock every morning") and "Restore purchases".
+- **TV home (S04 on the TV):** the game scene fills the screen as the
+  background, the title and category plus length chip sit top-left, a
+  daily-goal card sits top-right (ring, "x:xx to go today", "<game> adds n
+  min"), and a bottom bar holds the streak chip, game thumbnails with
+  lengths, and "Press Start on your phone". The phone acts as the remote and
+  the TV shows the picture.
+- **Day 1 goal is 3:00, not 5:00:** the goal ramps up.
+
+New features: session-length setting, a "first and last" benchmark format,
+a ramping daily goal, phone-as-remote on the TV, and local-currency pricing.
+
+Terms note: these come from the user's own install, and the app's terms
+forbid users from making derivative works. We keep using only general UX
+patterns (also visible in the public store screenshots) and build our own
+art, world, names and copy.
