@@ -6,8 +6,9 @@ import { store, GAMES as ALL_GAMES, localDate } from '../data/store';
 // only games that really exist are shown; new ones appear here once they are built
 const GAMES = ALL_GAMES.filter(g => g.ready);
 import { Button, Chip, SelectChip, GoalCard, GameCard, Carousel, Medal, formatTime } from '../ui';
-import { CanyonArt, PlainArt } from '../ui/art';
+import { CanyonArt } from '../ui/art';
 import { TvButton } from '../ui/TvHelp';
+import { worldCard, type WorldId } from '../game/worlds';
 
 const WEEK = ['א', 'ב', 'ג', 'ד', 'ה', 'ו', 'ש'];
 
@@ -75,7 +76,7 @@ export function Home() {
         {GAMES.map((g, i) => (
           <GameCard key={g.id} title={g.title} pitch={g.pitch} selected={sel === i} locked={!g.ready}
             onSelect={() => { setSel(i); setJump({ to: i }); }} tabIndex={sel === i ? 0 : -1}
-            art={g.id === 'canyon' ? <CanyonArt /> : <PlainArt hue={g.id === 'rhythm' ? '#6d3fb8' : '#1f7a4d'} motif={g.id === 'rhythm' ? 'notes' : 'wings'} />}
+            art={g.id === 'canyon' ? <CanyonArt /> : <img src={worldCard(g.id as WorldId)} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />}
             chips={g.ready ? <Chip kind="category">{g.kind} · {g.lengthMin} דק׳</Chip> : <Chip kind="badge"><Lock size={14} aria-hidden="true" /> בקרוב</Chip>} />
         ))}
       </Carousel>
@@ -92,7 +93,7 @@ export function Home() {
             <button class="home__back" onClick={() => setJump({ to: firstReady })}>חזרה ל{GAMES[firstReady].title}</button>
           </div>
         )}
-        {game.ready && <Button size="lg" onClick={() => (location.hash = '#/play')}>
+        {game.ready && <Button size="lg" onClick={() => (location.hash = `#/play?w=${game.id}`)}>
           {left > 0 ? 'התחל' : 'עוד סיבוב'}
         </Button>}
         <p class="home__privacy">המצלמה עובדת רק על המכשיר. שום תמונה לא נשמרת.</p>

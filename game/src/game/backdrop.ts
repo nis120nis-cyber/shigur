@@ -2,10 +2,10 @@
 // arch, layered mesas fading into warm haze, brush texture. Painted once onto a canvas at load.
 import * as THREE from 'three';
 
-function rand(seed: number) { return () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646; }
+export function rand(seed: number) { return () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646; }
 
 /** A ridge line across the canvas: smooth noise with flat mesa tops and cliff drops. */
-function ridge(g: CanvasRenderingContext2D, W: number, base: number, amp: number, r: () => number, fill: CanvasGradient | string) {
+export function ridge(g: CanvasRenderingContext2D, W: number, base: number, amp: number, r: () => number, fill: CanvasGradient | string) {
   g.beginPath(); g.moveTo(0, base);
   let x = 0, y = base - r() * amp;
   while (x < W) {
@@ -109,17 +109,18 @@ export function paintBackdrop(W = 2048, H = 1024): HTMLCanvasElement {
  * A 180° arc keeps the 16:9 picture at its own proportions. Until the image loads, the
  * hand-painted canvas above stands in. No fog, no tone mapping: colours stay as painted.
  */
-export const BACKDROP_URL = import.meta.env.BASE_URL + 'backdrop/canyon.jpg';
-export function backdropMesh(): THREE.Mesh {
-  const painted = new THREE.CanvasTexture(paintBackdrop());
+/** paint: the world's painted backdrop (shown at once); url: an optional picture that replaces it when loaded. */
+export function backdropMesh(paint: (W: number, H: number) => HTMLCanvasElement = paintBackdrop, url?: string): THREE.Mesh {
+  const painted = new THREE.CanvasTexture(paint(2048, 1024));
   painted.colorSpace = THREE.SRGBColorSpace;
-  const R = 330, H = 720, horizonV = 0.66; // horizon sits 66% up the picture
+  // the Canva picture has its horizon 66% up; the painted 2:1 backdrops have it 40% up, at their own proportions
+  const R = 330, H = url ? 720 : 520, horizonV = url ? 0.66 : 0.4;
   const geo = new THREE.CylinderGeometry(R, R, H, 96, 1, true, Math.PI * 0.5, Math.PI);
   const mat = new THREE.MeshBasicMaterial({ map: painted, side: THREE.BackSide, fog: false, depthWrite: false, toneMapped: false });
   const m = new THREE.Mesh(geo, mat);
   m.position.set(0, 3.3 + H / 2 - horizonV * H, 0); // picture horizon at eye level
   m.renderOrder = -1;
-  new THREE.TextureLoader().load(BACKDROP_URL, tex => {
+  if (url) new THREE.TextureLoader().load(url, tex => {
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = 4;
     mat.map = tex; mat.needsUpdate = true; painted.dispose();

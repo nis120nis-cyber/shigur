@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Pause } from 'lucide-preact';
 import { Runner, type Action, type RunState } from '../game/runner3d';
+import { WORLDS, type WorldId } from '../game/worlds';
 import { Button } from '../ui';
 
 const KEYS: Record<string, Action> = {
@@ -17,7 +18,9 @@ export function Run({ demo = false }: { demo?: boolean }) {
   const [round, setRound] = useState(0);
 
   useEffect(() => {
+    const w = new URLSearchParams(location.hash.split('?')[1] ?? '').get('w') as WorldId | null;
     const g = new Runner(host.current!, {
+      world: w && w in WORLDS ? w : 'canyon',
       autopilot: demo,
       onState: s => setSt(s),
       onCoin: () => setPop(p => p + 1),

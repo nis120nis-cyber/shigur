@@ -15,10 +15,24 @@ function noise(x: number, y: number, px = 1e9) {
 }
 const fbm = (x: number, y: number, p: number) => noise(x, y, p) * 0.6 + noise(x * 2.1, y * 2.1, p * 2) * 0.3 + noise(x * 4.3, y * 4.3, p * 4) * 0.1;
 
-/* ---------- painted canyon wall (one side, one segment) ---------- */
-const STRATA = ['#7a2f1e', '#a8432a', '#c8642f', '#d9823f', '#e3a463', '#c8642f', '#b0502b', '#e9b77a', '#d78b4c', '#f0c58c'];
+/* ---------- world palette: every world recolours the same builders ---------- */
+export interface Palette {
+  strata: string[]; wallH: number;               // cliff bands, bottom → top
+  dirt: [string, string, string];                // path base, dark speckle (rgb), light speckle (rgb)
+  side: number; pebble: number; tuft: number | null;
+  wood: number; woodDark: number; woodEnd: number; rock: number;
+}
+export const CANYON_PALETTE: Palette = {
+  strata: ['#7a2f1e', '#a8432a', '#c8642f', '#d9823f', '#e3a463', '#c8642f', '#b0502b', '#e9b77a', '#d78b4c', '#f0c58c'], wallH: 22,
+  dirt: ['#d29a63', '120,70,35', '255,225,180'], side: 0xb8703f, pebble: 0x9a4a2a, tuft: 0xc9a25a,
+  wood: 0x6b4226, woodDark: 0x4a2c17, woodEnd: 0xc9935a, rock: 0x8a5a3c,
+};
+let P: Palette = CANYON_PALETTE;
+export function setPalette(p: Palette) { P = p; }
+
+/* ---------- painted cliff wall (one side, one segment) ---------- */
 export function canyonWall(len: number, side: 1 | -1, innerX: number) {
-  const nz = 32, ny = 18, H = 22;
+  const nz = 32, ny = 18, H = P.wallH, STRATA = P.strata;
   const geo = new THREE.BufferGeometry();
   const pos: number[] = [], col: number[] = [], idx: number[] = [];
   const c = new THREE.Color();
@@ -52,24 +66,25 @@ export function canyonWall(len: number, side: 1 | -1, innerX: number) {
 }
 
 /* ---------- dirt path texture ---------- */
-let dirtTex: THREE.CanvasTexture | undefined;
+const dirtTex: Record<string, THREE.CanvasTexture> = {};
 export function dirtTexture() {
-  if (dirtTex) return dirtTex;
+  const key = P.dirt.join('|');
+  if (dirtTex[key]) return dirtTex[key];
   const cv = document.createElement('canvas'); cv.width = 256; cv.height = 512;
   const g = cv.getContext('2d')!;
-  g.fillStyle = '#d29a63'; g.fillRect(0, 0, 256, 512);
+  g.fillStyle = P.dirt[0]; g.fillRect(0, 0, 256, 512);
   for (let i = 0; i < 5000; i++) {
     const x = Math.random() * 256, y = Math.random() * 512, r = Math.random() * 2.2 + 0.3;
-    g.fillStyle = Math.random() < 0.5 ? `rgba(120,70,35,${Math.random() * 0.25})` : `rgba(255,225,180,${Math.random() * 0.22})`;
+    g.fillStyle = Math.random() < 0.5 ? `rgba(${P.dirt[1]},${Math.random() * 0.25})` : `rgba(${P.dirt[2]},${Math.random() * 0.22})`;
     g.beginPath(); g.arc(x, y, r, 0, 6.3); g.fill();
   }
   // two worn tracks
   for (const x of [80, 176]) { const grd = g.createLinearGradient(x - 26, 0, x + 26, 0); grd.addColorStop(0, 'rgba(0,0,0,0)'); grd.addColorStop(.5, 'rgba(110,60,30,.18)'); grd.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = grd; g.fillRect(x - 26, 0, 52, 512); }
-  dirtTex = new THREE.CanvasTexture(cv);
-  dirtTex.wrapS = dirtTex.wrapT = THREE.RepeatWrapping;
-  dirtTex.colorSpace = THREE.SRGBColorSpace;
-  dirtTex.anisotropy = 4;
-  return dirtTex;
+  const t = new THREE.CanvasTexture(cv);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return (dirtTex[key] = t);
 }
 
 export function ground(len: number, pathW: number, r: () => number) {
@@ -77,10 +92,10 @@ export function ground(len: number, pathW: number, r: () => number) {
   const tex = dirtTexture().clone(); tex.needsUpdate = true; tex.repeat.set(1, len / 12);
   const path = new THREE.Mesh(new THREE.PlaneGeometry(pathW, len), new THREE.MeshStandardMaterial({ map: tex, roughness: 1 }));
   path.rotation.x = -Math.PI / 2; path.receiveShadow = true;
-  const side = new THREE.Mesh(new THREE.PlaneGeometry(60, len), new THREE.MeshStandardMaterial({ color: 0xb8703f, roughness: 1 }));
+  const side = new THREE.Mesh(new THREE.PlaneGeometry(60, len), new THREE.MeshStandardMaterial({ color: P.side, roughness: 1 }));
   side.rotation.x = -Math.PI / 2; side.position.y = -0.03; side.receiveShadow = true;
   g.add(path, side);
-  const rockMat = new THREE.MeshStandardMaterial({ color: 0x9a4a2a, roughness: 0.9, flatShading: true });
+  const rockMat = new THREE.MeshStandardMaterial({ color: P.pebble, roughness: 0.9, flatShading: true });
   for (let i = 0; i < 14; i++) {
     const s = 0.1 + r() * 0.5;
     const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(s, 0), rockMat);
@@ -88,9 +103,9 @@ export function ground(len: number, pathW: number, r: () => number) {
     rock.position.set(sx, s * 0.5, (r() - 0.5) * len); rock.rotation.set(r() * 3, r() * 3, 0);
     rock.castShadow = true; g.add(rock);
   }
-  // dry grass tufts at the path edges
-  const grass = new THREE.MeshStandardMaterial({ color: 0xc9a25a, roughness: 1 });
-  for (let i = 0; i < 10; i++) {
+  // grass tufts at the path edges (none in worlds without grass)
+  const grass = new THREE.MeshStandardMaterial({ color: P.tuft ?? 0, roughness: 1 });
+  for (let i = 0; i < (P.tuft === null ? 0 : 10); i++) {
     const tuft = new THREE.Group();
     for (let k = 0; k < 6; k++) { const b = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.5 + r() * 0.3, 3), grass); b.rotation.z = (k - 2.5) * 0.18; b.position.y = 0.25; tuft.add(b); }
     tuft.position.set((r() < 0.5 ? -1 : 1) * (pathW / 2 + 0.2 + r() * 2), 0, (r() - 0.5) * len); g.add(tuft);
@@ -106,9 +121,9 @@ export function stoneArch() {
 }
 
 /* ---------- obstacles ---------- */
-const wood = new THREE.MeshStandardMaterial({ color: 0x6b4226, roughness: 0.9 });
-const woodDark = new THREE.MeshStandardMaterial({ color: 0x4a2c17, roughness: 0.95 });
 export function logBarrier(width: number) {
+  const wood = new THREE.MeshStandardMaterial({ color: P.wood, roughness: 0.9 });
+  const woodDark = new THREE.MeshStandardMaterial({ color: P.woodDark, roughness: 0.95 });
   const g = new THREE.Group();
   for (const s of [-1, 1]) {
     const post = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 2.2, 8), woodDark);
@@ -118,7 +133,7 @@ export function logBarrier(width: number) {
   log.rotation.z = Math.PI / 2; log.position.y = 1.95;
   // bark rings
   for (const x of [-0.8, 0, 0.9]) { const ring = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.035, 6, 16), woodDark); ring.rotation.y = Math.PI / 2; ring.position.set(x, 1.95, 0); g.add(ring); }
-  const end = new THREE.Mesh(new THREE.CircleGeometry(0.33, 16), new THREE.MeshStandardMaterial({ color: 0xc9935a }));
+  const end = new THREE.Mesh(new THREE.CircleGeometry(0.33, 16), new THREE.MeshStandardMaterial({ color: P.woodEnd }));
   end.position.set(-(width + 1.2) / 2 - 0.01, 1.95, 0); end.rotation.y = -Math.PI / 2;
   g.add(log, end);
   g.traverse(o => { (o as THREE.Mesh).castShadow = true; });
@@ -131,7 +146,7 @@ export function boulder(r: () => number) {
   const seed = r() * 100;
   for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const k = 1 + (noise(v.x * 1.7 + seed, v.y * 1.7 + v.z) - 0.5) * 0.28; v.multiplyScalar(k); p.setXYZ(i, v.x, v.y, v.z); }
   geo.computeVertexNormals();
-  const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0x8a5a3c, roughness: 0.85 }));
+  const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: P.rock, roughness: 0.85 }));
   m.position.y = 0.95; m.castShadow = true; m.receiveShadow = true;
   const g = new THREE.Group(); g.add(m); return g;
 }

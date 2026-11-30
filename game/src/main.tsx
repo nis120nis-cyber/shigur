@@ -14,9 +14,9 @@ function App() {
     return () => removeEventListener('hashchange', on);
   }, []);
   if (route === '#/design') return <Design />;
-  if (route === '#/demo') return <Run demo />;
+  if (route.startsWith('#/demo')) return <Run demo key={route} />;
   if (route === '#/keys') return <Run />;
-  if (route === '#/play') return <Play />;
+  if (route.startsWith('#/play')) return <Play key={route} />;
   return <Home />;
 }
 

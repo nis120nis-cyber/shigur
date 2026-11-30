@@ -5,6 +5,7 @@ import { Silhouette } from '../ui/art';
 import { TvButton } from '../ui/TvHelp';
 const DEBUG = new URLSearchParams(location.search).has('debug');
 import { Runner, type RunState } from '../game/runner3d';
+import type { WorldId } from '../game/worlds';
 import { openCamera, loadPose, track, stopCamera, BONES, type CamError, type PoseFrame } from '../pose/detector';
 
 const SIM = new URLSearchParams(location.search).has('sim');
@@ -12,7 +13,9 @@ import { PoseSignals, placement, type Placement } from '../pose/signals';
 import { Button, ProgressRing, Cue, Medal, formatTime } from '../ui';
 import { store, GAMES, type Round } from '../data/store';
 
-const GAME = GAMES[0];
+// the world comes from the address: #/play?w=beach (canyon if missing or unknown)
+const worldParam = () => new URLSearchParams(location.hash.split('?')[1] ?? '').get('w');
+const GAME = GAMES.find(g => g.id === worldParam() && g.ready) ?? GAMES[0];
 const ROUND_S = Number(new URLSearchParams(location.search).get('round')) || GAME.lengthMin * 60; // ?round=N for testing
 
 type Phase = 'intro' | 'loading' | 'error' | 'setup' | 'calibrating' | 'ready' | 'cue' | 'playing' | 'over';
@@ -147,6 +150,7 @@ export function Play() {
     setResult(null); setLeft(ROUND_S);
     game.current?.dispose();
     game.current = new Runner(stage.current!, {
+      world: GAME.id as WorldId,
       onState: s => {
         setSt(s);
         const g = game.current;

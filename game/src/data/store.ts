@@ -9,8 +9,9 @@ export interface Data { v: 1; profile: Profile; rounds: Round[]; days: Record<st
 export interface GameDef { id: string; title: string; pitch: string; kind: string; lengthMin: number; medals: [number, number, number]; ready: boolean }
 export const GAMES: GameDef[] = [
   { id: 'canyon', title: 'ריצת הקניון', pitch: 'קופצים, מתכופפים, נוטים. עד הזריחה.', kind: 'קרדיו', lengthMin: 2, medals: [300, 800, 1500], ready: true },
-  { id: 'rhythm', title: 'קצב החול', pitch: 'מגיעים, כורעים וקופצים על הביט.', kind: 'קצב', lengthMin: 1, medals: [0, 0, 0], ready: false },
-  { id: 'eagle', title: 'נשר', pitch: 'מנופפים בידיים ועפים בין הצוקים.', kind: 'ארקייד', lengthMin: 1, medals: [0, 0, 0], ready: false },
+  { id: 'beach', title: 'ריצת החוף', pitch: 'שקיעה, דקלים וטירות חול. רצים לאורך הים.', kind: 'קרדיו', lengthMin: 2, medals: [300, 800, 1500], ready: true },
+  { id: 'snow', title: 'ריצת השלג', pitch: 'הרים מושלגים, אורות צפון ואנשי שלג.', kind: 'קרדיו', lengthMin: 2, medals: [300, 800, 1500], ready: true },
+  { id: 'city', title: 'ריצת הלילה', pitch: 'עיר נאון בלילה: מכוניות, מחסומים ושלטים.', kind: 'קרדיו', lengthMin: 2, medals: [300, 800, 1500], ready: true },
 ];
 
 const KEY = 'cw:v1';

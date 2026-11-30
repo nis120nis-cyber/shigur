@@ -3,6 +3,8 @@
 import * as THREE from 'three';
 import { canyonWall, ground, logBarrier, boulder, agave, human } from './scenery';
 import { backdropMesh } from './backdrop';
+import { WORLDS, type World, type WorldId } from './worlds';
+import { setPalette } from './scenery';
 import { loadRunner } from './model';
 
 export type Action = 'left' | 'right' | 'jump' | 'duck';
@@ -10,7 +12,7 @@ export type Action = 'left' | 'right' | 'jump' | 'duck';
 export interface RunState { score: number; coins: number; hits: number; distance: number; speed: number; over: boolean }
 const HIT_PENALTY = 25;   // points lost per hit
 const STUMBLE_S = 1.0;    // seconds of slowed running after a hit
-export interface RunnerOptions { autopilot?: boolean; onState?: (s: RunState) => void; onHit?: () => void; onCoin?: () => void }
+export interface RunnerOptions { world?: WorldId; autopilot?: boolean; onState?: (s: RunState) => void; onHit?: () => void; onCoin?: () => void }
 
 const LANE_W = 2.6;
 const SEG_LEN = 36;
@@ -32,11 +34,11 @@ function shadowed<T extends THREE.Object3D>(o: T, cast = true, receive = true): 
 }
 
 /* ---------- sky ---------- */
-function makeSky() {
+function makeSky(w: World) {
   const geo = new THREE.SphereGeometry(400, 32, 16);
   const mat = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { top: { value: new THREE.Color(0x8f86a0) }, mid: { value: new THREE.Color(0xa59baa) }, low: { value: new THREE.Color(0xc5a398) } }, // matched to the Canva backdrop
+    uniforms: { top: { value: new THREE.Color(w.sky[0]) }, mid: { value: new THREE.Color(w.sky[1]) }, low: { value: new THREE.Color(w.sky[2]) } }, // matched to the world's backdrop
     vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
     fragmentShader: `uniform vec3 top; uniform vec3 mid; uniform vec3 low; varying vec3 vP;
       void main(){ float h = clamp(vP.y, -0.1, 1.0);
@@ -216,6 +218,7 @@ export class Runner {
   private scene = new THREE.Scene();
   private camera = new THREE.PerspectiveCamera(58, 1, 0.1, 800);
   private sun = new THREE.DirectionalLight(0xffe2b8, 2.4);
+  private world!: World;
   private segments: THREE.Group[] = [];
   private obstacles: Obstacle[] = [];
   private coins: Coin[] = [];
@@ -236,25 +239,30 @@ export class Runner {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.15;
+    const W = this.world = WORLDS[this.opts.world ?? 'canyon'];
+    setPalette(W.palette);
+    this.renderer.toneMappingExposure = W.exposure;
     host.appendChild(this.renderer.domElement);
     Object.assign(this.renderer.domElement.style, { display: 'block', width: '100%', height: '100%' });
 
     const s = this.scene;
-    s.fog = new THREE.Fog(0xc99280, 40, 210); // blends the 3D canyon into the Canva backdrop haze
-    s.add(makeSky(), backdropMesh());
-    s.add(new THREE.HemisphereLight(0xffe2c4, 0x8a4a5a, 1.35));
+    s.fog = new THREE.Fog(W.fog[0], W.fog[1], W.fog[2]); // blends the 3D world into its backdrop haze
+    s.add(makeSky(W), backdropMesh(W.paint, W.backdropUrl));
+    s.add(new THREE.HemisphereLight(W.hemi[0], W.hemi[1], W.hemi[2]));
+    this.sun.color.set(W.sun[0]); this.sun.intensity = W.sun[1];
     this.sun.position.set(-6, 14, -10);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(phone ? 1024 : 2048, phone ? 1024 : 2048);
     Object.assign(this.sun.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14, near: 1, far: 60 });
     this.sun.shadow.bias = -0.0005;
     s.add(this.sun, this.sun.target);
-    const rim = new THREE.DirectionalLight(0xff9a6a, 0.8); rim.position.set(5, 6, 10); s.add(rim);
+    const rim = new THREE.DirectionalLight(W.rim[0], W.rim[1]); rim.position.set(5, 6, 10); s.add(rim);
 
     for (let i = 0; i < SEGMENTS; i++) {
       const g = new THREE.Group();
-      g.add(ground(SEG_LEN, LANE_W * 3 + 1.6, this.r), canyonWall(SEG_LEN, 1, LANE_W * 1.5 + 3.2), canyonWall(SEG_LEN, -1, LANE_W * 1.5 + 3.2));
+      g.add(ground(SEG_LEN, LANE_W * 3 + 1.6, this.r), W.wall(SEG_LEN, 1, LANE_W * 1.5 + 3.2), W.wall(SEG_LEN, -1, LANE_W * 1.5 + 3.2));
+      // roadside props (palms, pines, street lamps) between the path and the walls
+      if (W.prop) for (let k = 0; k < 3; k++) for (const sd of [-1, 1]) { const p = W.prop(this.r); p.position.set(sd * (LANE_W * 1.5 + 1.6 + this.r() * 1.2), 0, -SEG_LEN / 2 + (k + this.r() * 0.8) * SEG_LEN / 3); if (sd > 0) p.rotation.y = Math.PI; g.add(p); }
       g.position.z = -i * SEG_LEN + SEG_LEN / 2;
       this.segments.push(g); s.add(g);
     }
@@ -324,7 +332,8 @@ export class Runner {
       while (blocked.has(lane)) lane = ((lane + 2) % 3) - 1;
       blocked.add(lane);
       const kind = kinds[Math.floor(r() * 3)];
-      const mesh = kind === 'cactus' ? (r() < 0.6 ? agave() : makeCactus()) : kind === 'arch' ? logBarrier(LANE_W * 0.95) : boulder(r);
+      const w = this.world;
+      const mesh = kind === 'cactus' ? (w.id === 'canyon' && r() >= 0.6 ? makeCactus() : w.jump(r)) : kind === 'arch' ? w.duck(LANE_W * 0.95) : w.block(r);
       mesh.position.set(lane * LANE_W, 0, z);
       this.scene.add(mesh);
       this.obstacles.push({ kind, lane, mesh, z, hit: false });
