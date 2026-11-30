@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { canyonWall, ground, logBarrier, boulder, agave, human } from './scenery';
 import { backdropMesh } from './backdrop';
+import { makeCoin, Sparkles, SpeedLines, Dust } from './fx';
 import { WORLDS, type World, type WorldId } from './worlds';
 import { setPalette } from './scenery';
 import { loadRunner } from './model';
@@ -133,7 +134,7 @@ function groundSegment(r: () => number) {
 /* ---------- obstacles and coins ---------- */
 type Kind = 'cactus' | 'arch' | 'boulder';
 interface Obstacle { kind: Kind; lane: number; mesh: THREE.Object3D; z: number; hit: boolean }
-interface Coin { lane: number; mesh: THREE.Mesh; z: number; y: number; taken: boolean }
+interface Coin { lane: number; mesh: THREE.Object3D; z: number; y: number; taken: boolean }
 
 function makeCactus() {
   const g = new THREE.Group();
@@ -269,6 +270,9 @@ export class Runner {
       this.segments.push(g); s.add(g);
     }
     s.add(this.runner.root);
+    this.sparkles = new Sparkles(s);
+    this.lines = new SpeedLines(s);
+    this.dust = new Dust(s, new THREE.Color(W.palette.dirt[0]).getHex());
     if (this.phone) {
       // soft round shadow under the runner (instead of real-time shadows on phones)
       const cv = document.createElement('canvas'); cv.width = cv.height = 64;
@@ -328,7 +332,7 @@ export class Runner {
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     // narrow phone screens need a wider view to see all three lanes
-    this.camera.fov = w / h < 0.8 ? 72 : 58;
+    this.baseFov = this.camera.fov = w / h < 0.8 ? 72 : 58;
     this.camera.updateProjectionMatrix();
   }
 
@@ -352,8 +356,7 @@ export class Runner {
     const free = [-1, 0, 1].filter(l => !blocked.has(l));
     const cl = free[Math.floor(r() * free.length)];
     for (let k = 0; k < 5; k++) {
-      const m = new THREE.Mesh(coinGeo, coinMat);
-      m.castShadow = true;
+      const m = makeCoin();
       const cz = z + 4 + k * 2.2;
       m.position.set(cl * LANE_W, 1, cz);
       this.scene.add(m);
@@ -375,6 +378,8 @@ export class Runner {
     if (o.kind === 'arch' && dist < 4 && this.duckT <= 0) this.act('duck');
   }
 
+  private baseFov = 58; private shakeT = 0; private lastStep = 0;
+  private sparkles!: Sparkles; private lines!: SpeedLines; private dust!: Dust;
   private phone = false; private pixelRatio = 1; private frameMs = 16; private blob?: THREE.Mesh;
   /** Smoothed time per rendered frame (ms), for the debug readout. */
   get renderMs() { return this.frameMs; }
@@ -425,14 +430,16 @@ export class Runner {
       if (o.hit || o.lane !== this.lane || Math.abs(o.z) > 0.8 || this.hurtT > 0) continue;
       const safe = o.kind === 'cactus' ? this.y > 1.1 : o.kind === 'arch' ? ducking : false;
       if (!safe) {
-        o.hit = true; this.hurtT = STUMBLE_S; st.hits += 1; this.opts.onHit?.();
+        o.hit = true; this.hurtT = STUMBLE_S; this.shakeT = 0.3; st.hits += 1; this.opts.onHit?.();
       }
     }
     for (const c of this.coins) {
       c.z += dz; c.mesh.position.z = c.z;
       c.mesh.rotation.y += dt * 4;
+      c.mesh.position.y = c.y + Math.sin(this.t * 3 + c.z * 0.4) * 0.12; // float
       if (!c.taken && c.lane === this.lane && Math.abs(c.z) < 0.9 && Math.abs(this.y + 1 - c.y) < 1.4) {
         c.taken = true; c.mesh.visible = false; st.coins += 1; this.opts.onCoin?.();
+        this.sparkles.burst(c.mesh.position);
       }
     }
     const gone = (z: number) => z > 12;
@@ -447,12 +454,24 @@ export class Runner {
     if (this.blob) { this.blob.position.set(this.x, 0.02, 0.1); this.blob.scale.setScalar(1 / (1 + this.y * 0.4)); }
     R.root.rotation.z = (this.lane * LANE_W - this.x) * 0.1;
     R.animate(ph, air, ducking ? 1 : 0, dt);
+    // a puff of dust on every footstep
+    const step = Math.floor(ph / Math.PI);
+    if (step !== this.lastStep && !air) { this.dust.puff(this.x + (step % 2 ? 0.15 : -0.15), 0); }
+    this.lastStep = step;
+    this.dust.update(dt, dz);
+    this.sparkles.update(dt);
+    // speed: streaks at the edges and a wider view as you speed up
+    const fast = Math.min(1, Math.max(0, (st.speed - 10) / 14));
+    this.lines.update(dz, fast, this.camera.position.x);
+    this.camera.fov += (this.baseFov + fast * 9 - this.camera.fov) * Math.min(1, dt * 3);
+    this.camera.updateProjectionMatrix();
     R.root.visible = this.hurtT > 0 ? Math.floor(this.hurtT * 12) % 2 === 0 : true;
 
     // camera follows, sun shadow follows
     this.camera.position.x += (this.x * 0.6 - this.camera.position.x) * Math.min(1, dt * 6);
     this.camera.position.y = 3.3 + this.y * 0.25;
     this.camera.lookAt(this.x * 0.8, 1.5, -10); // horizon sits above the runner's head
+    if (this.shakeT > 0) { this.shakeT -= dt; const k = this.shakeT / 0.3; this.camera.position.x += (Math.random() - 0.5) * 0.22 * k; this.camera.position.y += (Math.random() - 0.5) * 0.16 * k; }
     this.sun.target.position.set(this.x, 0, -4);
     this.sun.position.set(this.x - 6, 14, -14);
 

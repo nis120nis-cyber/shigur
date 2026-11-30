@@ -30,9 +30,41 @@ export const CANYON_PALETTE: Palette = {
 let P: Palette = CANYON_PALETTE;
 export function setPalette(p: Palette) { P = p; }
 
+/* ---------- rock detail: a grey detail map + matching normal map, generated once ----------
+   Multiplied over the wall's colour bands, so every world keeps its own palette. */
+let rockMaps: { map: THREE.CanvasTexture; normal: THREE.CanvasTexture } | undefined;
+function rockDetail() {
+  if (rockMaps) return rockMaps;
+  const N = 256, h = new Float32Array(N * N);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const u = x / N, v = y / N;
+    // layered strata ridges + periodic noise + a few crack lines
+    let z = fbm(u * 8, v * 8, 8) * 0.55 + fbm(u * 24, v * 24, 24) * 0.25 + Math.abs(Math.sin(v * Math.PI * 14 + fbm(u * 4, v * 4, 4) * 3)) * 0.2;
+    const crack = Math.abs(fbm(u * 6 + 11, v * 6, 6) - 0.5); if (crack < 0.018) z -= 0.35 * (1 - crack / 0.018);
+    h[y * N + x] = z;
+  }
+  const mk = () => { const c = document.createElement('canvas'); c.width = c.height = N; return c; };
+  const cm = mk(), cn = mk(), gm = cm.getContext('2d')!, gn = cn.getContext('2d')!;
+  const im = gm.createImageData(N, N), inn = gn.createImageData(N, N);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const i = (y * N + x) * 4, z = h[y * N + x];
+    const g = Math.max(150, Math.min(255, 170 + z * 110));
+    im.data[i] = im.data[i + 1] = im.data[i + 2] = g; im.data[i + 3] = 255;
+    const dx = h[y * N + ((x + 1) % N)] - h[y * N + ((x + N - 1) % N)], dy = h[((y + 1) % N) * N + x] - h[((y + N - 1) % N) * N + x];
+    const nx = -dx * 3, ny = -dy * 3, nz = 1, l = Math.hypot(nx, ny, nz);
+    inn.data[i] = (nx / l * 0.5 + 0.5) * 255; inn.data[i + 1] = (ny / l * 0.5 + 0.5) * 255; inn.data[i + 2] = (nz / l * 0.5 + 0.5) * 255; inn.data[i + 3] = 255;
+  }
+  gm.putImageData(im, 0, 0); gn.putImageData(inn, 0, 0);
+  const map = new THREE.CanvasTexture(cm), normal = new THREE.CanvasTexture(cn);
+  for (const t of [map, normal]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; }
+  map.colorSpace = THREE.SRGBColorSpace;
+  return (rockMaps = { map, normal });
+}
+
 /* ---------- painted cliff wall (one side, one segment) ---------- */
 export function canyonWall(len: number, side: 1 | -1, innerX: number) {
-  const nz = 32, ny = 18, H = P.wallH, STRATA = P.strata;
+  const nz = 40, ny = 22, H = P.wallH, STRATA = P.strata;
+  const uv: number[] = [];
   const geo = new THREE.BufferGeometry();
   const pos: number[] = [], col: number[] = [], idx: number[] = [];
   const c = new THREE.Color();
@@ -46,6 +78,7 @@ export function canyonWall(len: number, side: 1 | -1, innerX: number) {
       const n = fbm(u * period, y * 0.35, period) * 2.6 + fbm(u * period * 3, y * 1.2, period * 3) * 0.8;
       const x = side * (innerX + terrace + n + (y > H * 0.85 ? (y - H * 0.85) * 2 : 0));
       pos.push(x, y, z);
+      uv.push(u * len / 9, y / 9); // ~9 m per detail tile
       const band = Math.floor((y + noise(u * period * 2, 3, period * 2) * 1.2) / 1.6) % STRATA.length;
       c.set(STRATA[band]);
       const shade = 0.9 + (n - 1.5) * 0.06 + (y % 3.2 < 0.18 ? -0.1 : 0); // darker ledge lines
@@ -58,9 +91,12 @@ export function canyonWall(len: number, side: 1 | -1, innerX: number) {
   }
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   geo.setIndex(idx);
   geo.computeVertexNormals();
-  const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, flatShading: true, side: THREE.DoubleSide }));
+  const rd = rockDetail();
+  // smooth shading + detail and normal maps: rock with grain, strata and cracks instead of folded paper
+  const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, map: rd.map, normalMap: rd.normal, normalScale: new THREE.Vector2(1.4, 1.4), roughness: 0.92, side: THREE.DoubleSide }));
   m.receiveShadow = true; m.castShadow = true;
   return m;
 }
@@ -146,7 +182,8 @@ export function boulder(r: () => number) {
   const seed = r() * 100;
   for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const k = 1 + (noise(v.x * 1.7 + seed, v.y * 1.7 + v.z) - 0.5) * 0.28; v.multiplyScalar(k); p.setXYZ(i, v.x, v.y, v.z); }
   geo.computeVertexNormals();
-  const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: P.rock, roughness: 0.85 }));
+  const rd = rockDetail();
+  const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: P.rock, map: rd.map, normalMap: rd.normal, roughness: 0.85 }));
   m.position.y = 0.95; m.castShadow = true; m.receiveShadow = true;
   const g = new THREE.Group(); g.add(m); return g;
 }
