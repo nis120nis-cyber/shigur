@@ -118,11 +118,11 @@ export function Carousel({ children, count, label, onIndex, jump }:
   return (
     <div>
       <div class="carousel" ref={ref} aria-label={label} role="region">{children}</div>
-      <div class="dots">
+      {count > 1 && <div class="dots">
         {Array.from({ length: count }, (_, n) => (
           <button aria-label={`${n + 1} / ${count}`} aria-current={n === i} onClick={() => go(n)} />
         ))}
-      </div>
+      </div>}
     </div>
   );
 }

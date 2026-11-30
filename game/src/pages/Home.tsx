@@ -1,7 +1,10 @@
 // S04 home hub: today's goal, streak, session length, game carousel, Start.
 import { useState } from 'preact/hooks';
 import { Lock } from 'lucide-preact';
-import { store, GAMES, localDate } from '../data/store';
+import { store, GAMES as ALL_GAMES, localDate } from '../data/store';
+
+// only games that really exist are shown; new ones appear here once they are built
+const GAMES = ALL_GAMES.filter(g => g.ready);
 import { Button, Chip, SelectChip, GoalCard, GameCard, Carousel, Medal, formatTime } from '../ui';
 import { CanyonArt, PlainArt } from '../ui/art';
 import { TvButton } from '../ui/TvHelp';
