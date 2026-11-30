@@ -1,0 +1,243 @@
+// S03 camera permission → S05 setup → calibration → S06 cue → S07 play (pose-controlled) → S08 results.
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { Camera, Heart, Hand, RotateCcw } from 'lucide-preact';
+import { Runner, type RunState } from '../game/runner3d';
+import { openCamera, loadPose, track, stopCamera, BONES, type CamError, type PoseFrame } from '../pose/detector';
+
+const SIM = new URLSearchParams(location.search).has('sim');
+import { PoseSignals, placement, type Placement } from '../pose/signals';
+import { Button, ProgressRing, Cue } from '../ui';
+
+type Phase = 'intro' | 'loading' | 'error' | 'setup' | 'calibrating' | 'ready' | 'cue' | 'playing' | 'over';
+
+const PLACE_TEXT: Record<Placement, string> = {
+  none: 'לא רואים אותך עדיין. תעמוד מול הטלפון',
+  partial: 'כמעט! צריך לראות אותך מהראש ועד כפות הרגליים',
+  tooClose: 'קרוב מדי. תתרחק עוד צעד או שניים',
+  tooFar: 'רחוק מדי. תתקרב קצת',
+  ok: 'מושלם! עמוד ישר רגע',
+};
+const ERR_TEXT: Record<CamError, string> = {
+  denied: 'אין גישה למצלמה. אפשר לאשר אותה בהגדרות הדפדפן (סמל המנעול ליד הכתובת) ולנסות שוב.',
+  notFound: 'לא מצאנו מצלמה במכשיר הזה.',
+  insecure: 'המצלמה עובדת רק בכתובת מאובטחת (https).',
+  unsupported: 'הדפדפן הזה לא תומך במצלמה. נסה Chrome או Safari מעודכנים.',
+  busy: 'המצלמה תפוסה באפליקציה אחרת. סגור אותה ונסה שוב.',
+  unknown: 'משהו השתבש בפתיחת המצלמה. נסה שוב.',
+};
+
+export function Play() {
+  const video = useRef<HTMLVideoElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const stage = useRef<HTMLDivElement>(null);
+  const game = useRef<Runner>();
+  const sig = useRef(new PoseSignals());
+  const phaseRef = useRef<Phase>('intro');
+  const [phase, setPhaseS] = useState<Phase>('intro');
+  const [err, setErr] = useState<CamError>('unknown');
+  const [place, setPlace] = useState<Placement>('none');
+  const [calib, setCalib] = useState(0);
+  const [hands, setHands] = useState(0);
+  const [cue, setCue] = useState('');
+  const [paused, setPaused] = useState(false);
+  const [fps, setFps] = useState(0);
+  const [st, setSt] = useState<RunState>({ score: 0, coins: 0, lives: 3, distance: 0, speed: 0, over: false });
+  const [hit, setHit] = useState(0);
+  const [pop, setPop] = useState(0);
+  const cleanup = useRef<() => void>();
+
+  const setPhase = (p: Phase) => { phaseRef.current = p; setPhaseS(p); };
+
+  async function start() {
+    setPhase('loading');
+    let stream: MediaStream | undefined;
+    try {
+      const okSince = { t: -1 };
+      const handle = (f: PoseFrame) => {
+        const p = sig.current, ph = phaseRef.current;
+        draw(canvas.current!, video.current!, f.landmarks);
+        setFps(Math.round(f.fps));
+        const pl = placement(f.landmarks);
+        if (ph === 'setup' || ph === 'calibrating') {
+          setPlace(pl);
+          if (pl === 'ok') { if (okSince.t < 0) okSince.t = f.t; } else okSince.t = -1;
+          if (ph === 'setup' && okSince.t > 0 && f.t - okSince.t > 0.8) { p.resetCalibration(); setPhase('calibrating'); }
+          if (ph === 'calibrating') {
+            const prog = p.calibrate(f.landmarks);
+            setCalib(prog);
+            if (pl !== 'ok') { setPhase('setup'); setCalib(0); }
+            else if (p.ready) setPhase('ready');
+          }
+          return;
+        }
+        const signals = p.update(f.landmarks, f.t, f.dt);
+        const g = game.current;
+        if (ph === 'ready' || ph === 'over') {
+          // feedback while holding hands up
+          const lm = f.landmarks;
+          const up = !!lm && lm[15].y < lm[0].y && lm[16].y < lm[0].y;
+          setHands(h => (up ? Math.min(1, h + f.dt / 0.6) : 0));
+          if (signals.includes('handsUp')) { setHands(0); go(); }
+          return;
+        }
+        if (ph === 'playing' && g) {
+          const out = p.outOfFrameS > 1;
+          if (out !== g.paused) { g.paused = out; setPaused(out); }
+          if (out) return;
+          g.setLane(p.lean);
+          for (const s of signals) if (s === 'jump' || s === 'duck') g.act(s);
+        }
+      };
+      let stop: () => void;
+      if (SIM) {
+        // Test mode: synthetic bodies from window.__sim go through the same pipeline. No camera.
+        let last = performance.now();
+        const id = setInterval(() => {
+          const now = performance.now(), dt = (now - last) / 1000; last = now;
+          handle({ landmarks: (window as unknown as { __sim?: () => never }).__sim?.(), t: now / 1000, dt, fps: 30 });
+        }, 33);
+        stop = () => clearInterval(id);
+      } else {
+        const [s, pose] = await Promise.all([openCamera(video.current!), loadPose()]);
+        stream = s;
+        stop = track(video.current!, pose, handle);
+      }
+      cleanup.current = () => { stop(); stopCamera(stream); };
+      setPhase('setup');
+    } catch (e) {
+      stopCamera(stream);
+      setErr(((e as { code?: CamError }).code) ?? 'unknown');
+      setPhase('error');
+    }
+  }
+
+  function go() {
+    setPhase('cue');
+    const seq = ['3', '2', '1', 'רוץ!'];
+    seq.forEach((c, i) => setTimeout(() => setCue(c), i * 700));
+    setTimeout(() => { setCue(''); newGame(); setPhase('playing'); }, seq.length * 700);
+  }
+
+  function newGame() {
+    game.current?.dispose();
+    game.current = new Runner(stage.current!, {
+      onState: s => { setSt(s); if (s.over && phaseRef.current === 'playing') setPhase('over'); },
+      onCoin: () => setPop(p => p + 1),
+      onHit: () => { setHit(h => h + 1); navigator.vibrate?.(120); },
+    });
+  }
+
+  // keyboard still works, for testing at a desk
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      const g = game.current; if (!g || phaseRef.current !== 'playing') return;
+      const m: Record<string, 'left' | 'right' | 'jump' | 'duck'> = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'jump', ' ': 'jump', ArrowDown: 'duck' };
+      if (m[e.key]) { e.preventDefault(); g.act(m[e.key]); }
+    };
+    addEventListener('keydown', key);
+    return () => { removeEventListener('keydown', key); cleanup.current?.(); game.current?.dispose(); };
+  }, []);
+
+  const showCam = phase === 'setup' || phase === 'calibrating' || phase === 'ready';
+  const inGame = phase === 'cue' || phase === 'playing' || phase === 'over';
+
+  return (
+    <div class="run play" dir="rtl">
+      <div class="run__stage" ref={stage} />
+      {!inGame && <div class="play__bg" aria-hidden="true" />}
+
+      {/* camera: full screen during setup, picture-in-picture during play */}
+      <div class={`cam ${showCam ? 'cam--full' : inGame ? 'cam--pip' : 'cam--hidden'}`}>
+        <video ref={video} playsInline muted />
+        <canvas ref={canvas} />
+        {showCam && <div class={`cam__guide ${place === 'ok' ? 'is-ok' : ''}`} aria-hidden="true" />}
+      </div>
+
+      {phase === 'intro' && (
+        <section class="play__card" aria-labelledby="t1">
+          <Camera size={48} color="var(--c-accent)" aria-hidden="true" />
+          <h1 id="t1">הגוף שלך הוא השלט</h1>
+          <p>נשתמש במצלמה הקדמית כדי לראות איך אתה זז. הכל קורה על המכשיר. שום תמונה לא נשמרת ולא נשלחת.</p>
+          <ol class="play__steps">
+            <li>מעמידים את הטלפון על משהו יציב</li>
+            <li>מתרחקים 2–3 צעדים, שיהיה מקום לזוז</li>
+            <li>קופצים, כורעים ונוטים לצדדים</li>
+          </ol>
+          <Button size="lg" onClick={start}>פתח מצלמה</Button>
+        </section>
+      )}
+      {phase === 'loading' && <section class="play__card" role="status"><span class="btn__spin" style={{ width: 40, height: 40, color: 'var(--c-accent)' }} /><p>מכינים את זיהוי התנועה…</p></section>}
+      {phase === 'error' && (
+        <section class="play__card" role="alert">
+          <h1>המצלמה לא נפתחה</h1>
+          <p>{ERR_TEXT[err]}</p>
+          <Button onClick={start}>נסה שוב</Button>
+          <Button variant="ghost" onClick={() => (location.hash = '#/keys')}>לשחק עם המקלדת</Button>
+        </section>
+      )}
+
+      {showCam && (
+        <div class="play__status" aria-live="polite">
+          {phase === 'setup' && <span>{PLACE_TEXT[place]}</span>}
+          {phase === 'calibrating' && <><ProgressRing value={calib * 100} max={100} size={64} ofLabel="" /><span>מכיר אותך… עמוד ישר</span></>}
+          {phase === 'ready' && <><HandsMeter v={hands} /><span>הרם את שתי הידיים כדי להתחיל</span></>}
+        </div>
+      )}
+      {phase === 'cue' && <div class="play__center"><Cue key={cue}>{cue}</Cue></div>}
+
+      {(phase === 'playing' || phase === 'over') && (
+        <>
+          {hit > 0 && <div class="run__hit" key={hit} aria-hidden="true" />}
+          <div class="hud">
+            <div class="hud__score">{st.score.toLocaleString('he-IL')}</div>
+            <div class="hud__row">
+              <div class="hud__coins" key={pop}><span class="hud__coin" aria-hidden="true" />{st.coins}</div>
+              <div class="hud__lives" aria-label={`${st.lives} חיים`}>
+                {[0, 1, 2].map(i => <Heart size={30} fill={i < st.lives ? '#ff4d5e' : 'transparent'} color="#fff" strokeWidth={2.5} />)}
+              </div>
+            </div>
+          </div>
+          {fps > 0 && fps < 15 && <div class="play__slow">המכשיר איטי ({fps} fps). סגור אפליקציות ברקע</div>}
+        </>
+      )}
+      {paused && phase === 'playing' && (
+        <div class="overlay" role="dialog" aria-label="הושהה"><div>
+          <div class="run__over-title">הושהה</div>
+          <p style={{ fontSize: 'var(--fs-lg)', fontWeight: 700 }}>חזור לתוך הפריים וממשיכים</p>
+        </div></div>
+      )}
+      {phase === 'over' && (
+        <div class="overlay"><div class="run__over">
+          <div class="run__over-title">סוף הריצה</div>
+          <div class="run__over-score">{st.score.toLocaleString('he-IL')}</div>
+          <div class="run__over-sub">{st.coins} מטבעות · {Math.floor(st.distance)} מ׳ · {Math.round(sig.current.activeS)} שנ׳ בתנועה</div>
+          <div class="play__status" style={{ position: 'static' }}><HandsMeter v={hands} /><span>ידיים למעלה לעוד ריצה</span></div>
+          <Button variant="secondary" onClick={go}><RotateCcw size={20} aria-hidden="true" /> עוד ריצה</Button>
+        </div></div>
+      )}
+    </div>
+  );
+}
+
+function HandsMeter({ v }: { v: number }) {
+  return <span class="hands" style={{ '--p': v } as never}><Hand size={28} aria-hidden="true" /></span>;
+}
+
+function draw(c: HTMLCanvasElement, v: HTMLVideoElement, lm?: { x: number; y: number; visibility?: number }[]) {
+  const w = v.videoWidth, h = v.videoHeight;
+  if (!w) return;
+  if (c.width !== w) { c.width = w; c.height = h; }
+  const g = c.getContext('2d')!;
+  g.clearRect(0, 0, w, h);
+  if (!lm) return;
+  g.lineWidth = Math.max(4, w / 120); g.lineCap = 'round';
+  g.strokeStyle = '#ffc23d'; g.fillStyle = '#fff';
+  for (const [a, b] of BONES) {
+    if ((lm[a].visibility ?? 1) < 0.5 || (lm[b].visibility ?? 1) < 0.5) continue;
+    g.beginPath(); g.moveTo(lm[a].x * w, lm[a].y * h); g.lineTo(lm[b].x * w, lm[b].y * h); g.stroke();
+  }
+  for (const i of [0, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28]) {
+    if ((lm[i].visibility ?? 1) < 0.5) continue;
+    g.beginPath(); g.arc(lm[i].x * w, lm[i].y * h, g.lineWidth * 1.1, 0, Math.PI * 2); g.fill();
+  }
+}

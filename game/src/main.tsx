@@ -3,6 +3,7 @@ import { useEffect, useState } from 'preact/hooks';
 import './styles/base.css';
 import { Design } from './pages/Design';
 import { Run } from './pages/Run';
+import { Play } from './pages/Play';
 
 function App() {
   const [route, setRoute] = useState(location.hash);
@@ -13,7 +14,8 @@ function App() {
   }, []);
   if (route === '#/design') return <Design />;
   if (route === '#/demo') return <Run demo />;
-  return <Run />;
+  if (route === '#/keys') return <Run />;
+  return <Play />;
 }
 
 render(<App />, document.getElementById('app')!);

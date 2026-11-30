@@ -267,6 +267,10 @@ export class Runner {
     if (a === 'duck') { this.duckT = 0.75; if (this.y > 0) this.vy = -16; }
   }
 
+  /** Pose mode: the lane follows where the body is (-1, 0, 1). */
+  setLane(l: -1 | 0 | 1) { if (!this.state.over) this.lane = l; }
+  paused = false;
+
   dispose() {
     cancelAnimationFrame(this.raf); this.ro.disconnect();
     this.renderer.dispose(); this.renderer.domElement.remove();
@@ -326,7 +330,7 @@ export class Runner {
   private loop(now: number) {
     this.raf = requestAnimationFrame(this.loop);
     const dt = Math.min(0.05, (now - this.last) / 1000); this.last = now;
-    if (!this.state.over) this.step(dt);
+    if (!this.state.over && !this.paused) this.step(dt);
     this.renderer.render(this.scene, this.camera);
   }
 
