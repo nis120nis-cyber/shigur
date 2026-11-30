@@ -156,13 +156,12 @@ export interface Human {
   animate(phase: number, air: boolean, duck: number, dt: number): void;
 }
 export function human(): Human {
-  const skin = new THREE.MeshStandardMaterial({ color: 0xb9774c, roughness: 0.6 });
-  const top = new THREE.MeshStandardMaterial({ color: 0xd2401f, roughness: 0.75 });
-  const shorts = new THREE.MeshStandardMaterial({ color: 0x1c1a1d, roughness: 0.8 });
-  const shoe = new THREE.MeshStandardMaterial({ color: 0x2b2b30, roughness: 0.6 });
-  const sole = new THREE.MeshStandardMaterial({ color: 0xff7a2a, roughness: 0.6 });
-  const hair = new THREE.MeshStandardMaterial({ color: 0x241712, roughness: 0.9 });
-  const band = new THREE.MeshStandardMaterial({ color: 0x222226, roughness: 0.5 });
+  const skin = new THREE.MeshStandardMaterial({ color: 0xc58a66, roughness: 0.55 });
+  const top = new THREE.MeshStandardMaterial({ color: 0x4b4e54, roughness: 0.85 }); // grey tee, as in the Canva turnaround
+  const shorts = new THREE.MeshStandardMaterial({ color: 0x3e4045, roughness: 0.85 });
+  const shoe = new THREE.MeshStandardMaterial({ color: 0x1b1c1f, roughness: 0.55 });
+  const sole = new THREE.MeshStandardMaterial({ color: 0x2c2d31, roughness: 0.7 });
+  const hair = new THREE.MeshStandardMaterial({ color: 0x2a1d16, roughness: 0.95 });
 
   // a tapered limb segment hanging down from its pivot
   const seg = (len: number, r1: number, r2: number, mat: THREE.Material) => {
@@ -191,17 +190,17 @@ export function human(): Human {
     const k = s < 0 ? 'L' : 'R';
     // arm: shoulder → upper arm → elbow → forearm → hand
     const sh = new THREE.Group(); sh.position.set(s * 0.27, 0.52, 0); spine.add(sh);
-    const delt = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8), skin); sh.add(delt);
+    const delt = new THREE.Mesh(new THREE.SphereGeometry(0.085, 10, 8), top); sh.add(delt);
     const up = seg(0.28, 0.065, 0.05, skin); sh.add(up);
+    const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.078, 0.15, 12), top); sleeve.position.y = -0.06; up.add(sleeve);
     const el = new THREE.Group(); el.position.y = -0.28; up.add(el);
     const fo = seg(0.25, 0.05, 0.04, skin); el.add(fo);
     const hand = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 8), skin); hand.position.y = -0.28; hand.scale.set(0.8, 1.1, 0.7); fo.add(hand);
-    const watch = new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.015, 6, 12), band); watch.rotation.x = Math.PI / 2; watch.position.y = -0.22; if (s > 0) fo.add(watch);
     limbs['sh' + k] = sh; limbs['el' + k] = el;
     // leg: hip → thigh → knee → shin → ankle → foot
     const hp = new THREE.Group(); hp.position.set(s * 0.11, -0.04, 0); hips.add(hp);
     const thigh = seg(0.44, 0.1, 0.07, skin); hp.add(thigh);
-    const short = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.105, 0.24, 12), shorts); short.position.y = -0.1; thigh.add(short);
+    const short = new THREE.Mesh(new THREE.CylinderGeometry(0.118, 0.1, 0.3, 12), shorts); short.position.y = -0.13; thigh.add(short);
     const kn = new THREE.Group(); kn.position.y = -0.44; thigh.add(kn);
     const shin = seg(0.44, 0.068, 0.045, skin); kn.add(shin);
     const an = new THREE.Group(); an.position.y = -0.46; shin.add(an);
