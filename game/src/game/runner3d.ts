@@ -1,6 +1,7 @@
 // Canyon run: a 3-lane runner in Three.js. All models are built in code (low-poly, flat-shaded).
 // Controls go through `act()`, so keyboard, swipes and (later) body pose all drive the same thing.
 import * as THREE from 'three';
+import { canyonWall, ground, stoneArch, logBarrier, boulder, agave, human } from './scenery';
 
 export type Action = 'left' | 'right' | 'jump' | 'duck';
 export interface RunState { score: number; coins: number; lives: number; distance: number; speed: number; over: boolean }
@@ -211,7 +212,7 @@ export class Runner {
   private segments: THREE.Group[] = [];
   private obstacles: Obstacle[] = [];
   private coins: Coin[] = [];
-  private runner = makeRunner();
+  private runner = human();
   private r = rng(7);
   private raf = 0;
   private last = 0;
@@ -231,8 +232,8 @@ export class Runner {
     Object.assign(this.renderer.domElement.style, { display: 'block', width: '100%', height: '100%' });
 
     const s = this.scene;
-    s.fog = new THREE.Fog(C.fog, 45, 190);
-    s.add(makeSky(), makeSun(), makeMesas(this.r));
+    s.fog = new THREE.Fog(0xf0a06a, 40, 210);
+    s.add(makeSky(), makeSun(), makeMesas(this.r), stoneArch());
     s.add(new THREE.HemisphereLight(0xffe2c4, 0x8a4a5a, 1.35));
     this.sun.position.set(-6, 14, -10);
     this.sun.castShadow = true;
@@ -244,12 +245,13 @@ export class Runner {
 
     for (let i = 0; i < SEGMENTS; i++) {
       const g = new THREE.Group();
-      g.add(groundSegment(this.r), wallChunk(this.r, 1), wallChunk(this.r, -1));
+      g.add(ground(SEG_LEN, LANE_W * 3 + 1.6, this.r), canyonWall(SEG_LEN, 1, LANE_W * 1.5 + 3.2), canyonWall(SEG_LEN, -1, LANE_W * 1.5 + 3.2));
       g.position.z = -i * SEG_LEN + SEG_LEN / 2;
       this.segments.push(g); s.add(g);
     }
     s.add(this.runner.root);
-    this.camera.position.set(0, 3.4, 7.2);
+    this.runner.root.rotation.y = Math.PI;
+    this.camera.position.set(0, 2.7, 5.6);
 
     // pre-fill the track so the first frame already has something to dodge
     for (let z = -18; z > -150; z -= 18) this.spawnRow(z);
@@ -299,7 +301,7 @@ export class Runner {
       while (blocked.has(lane)) lane = ((lane + 2) % 3) - 1;
       blocked.add(lane);
       const kind = kinds[Math.floor(r() * 3)];
-      const mesh = kind === 'cactus' ? makeCactus() : kind === 'arch' ? makeArch() : makeBoulder();
+      const mesh = kind === 'cactus' ? (r() < 0.6 ? agave() : makeCactus()) : kind === 'arch' ? logBarrier(LANE_W * 0.95) : boulder(r);
       mesh.position.set(lane * LANE_W, 0, z);
       this.scene.add(mesh);
       this.obstacles.push({ kind, lane, mesh, z, hit: false });
@@ -384,21 +386,17 @@ export class Runner {
     this.coins = this.coins.filter(c => (gone(c.z) ? (this.scene.remove(c.mesh), false) : true));
 
     // runner animation
-    const R = this.runner, ph = this.t * st.speed * 0.9;
+    const R = this.runner, ph = this.t * (6 + st.speed * 0.35);
     const air = this.y > 0.01;
-    const swing = air ? 0.3 : Math.sin(ph) * 0.9;
-    R.root.position.set(this.x, this.y + (air ? 0 : Math.abs(Math.sin(ph)) * 0.08), 0);
-    R.root.rotation.z = (this.lane * LANE_W - this.x) * -0.12;
-    R.legL.rotation.x = air ? -0.7 : swing; R.legR.rotation.x = air ? 0.4 : -swing;
-    R.armL.rotation.x = -swing * 0.9; R.armR.rotation.x = swing * 0.9;
-    R.body.scale.y += ((ducking ? 0.55 : 1) - R.body.scale.y) * Math.min(1, dt * 18);
-    R.body.rotation.x = ducking ? 0.35 : 0.08;
+    R.root.position.set(this.x, this.y, 0);
+    R.root.rotation.z = (this.lane * LANE_W - this.x) * 0.1;
+    R.animate(ph, air, ducking ? 1 : 0, dt);
     R.root.visible = this.hurtT > 0 ? Math.floor(this.hurtT * 12) % 2 === 0 : true;
 
     // camera follows, sun shadow follows
     this.camera.position.x += (this.x * 0.6 - this.camera.position.x) * Math.min(1, dt * 6);
-    this.camera.position.y = 3.4 + this.y * 0.25;
-    this.camera.lookAt(this.x * 0.8, 1.3, -8);
+    this.camera.position.y = 2.7 + this.y * 0.25;
+    this.camera.lookAt(this.x * 0.8, 1.7, -10);
     this.sun.target.position.set(this.x, 0, -4);
     this.sun.position.set(this.x - 6, 14, -14);
 
