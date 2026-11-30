@@ -1,6 +1,7 @@
 // S03 camera permission → S05 setup → calibration → S06 cue → S07 play (pose-controlled) → S08 results.
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { Camera, Heart, Hand, RotateCcw } from 'lucide-preact';
+import { Camera, Heart, Hand, Zap, House } from 'lucide-preact';
+import { Silhouette } from '../ui/art';
 import { Runner, type RunState } from '../game/runner3d';
 import { openCamera, loadPose, track, stopCamera, BONES, type CamError, type PoseFrame } from '../pose/detector';
 
@@ -174,7 +175,7 @@ export function Play() {
       <div class={`cam ${showCam ? 'cam--full' : inGame ? 'cam--pip' : 'cam--hidden'}`}>
         <video ref={video} playsInline muted />
         <canvas ref={canvas} />
-        {showCam && <div class={`cam__guide ${place === 'ok' ? 'is-ok' : ''}`} aria-hidden="true" />}
+        {showCam && <Silhouette ok={place === 'ok' || phase !== 'setup'} />}
       </div>
 
       {phase === 'intro' && (
@@ -201,6 +202,9 @@ export function Play() {
       )}
 
       {showCam && (
+        <h1 class="play__headline">{phase === 'setup' ? 'תתרחק עד שרואים אותך מכף רגל ועד ראש' : phase === 'calibrating' ? 'מעולה! עמוד ישר רגע' : 'מוכן? ידיים למעלה!'}</h1>
+      )}
+      {showCam && (
         <div class="play__status" aria-live="polite">
           {phase === 'setup' && <span>{PLACE_TEXT[place]}</span>}
           {phase === 'calibrating' && <><ProgressRing value={calib * 100} max={100} size={64} ofLabel="" /><span>מכיר אותך… עמוד ישר</span></>}
@@ -214,13 +218,18 @@ export function Play() {
           {hit > 0 && <div class="run__hit" key={hit} aria-hidden="true" />}
           <div class="hud">
             <div class="hud__score">{st.score.toLocaleString('he-IL')}</div>
-            <div class="hud__time" aria-label={`נשארו ${left} שניות`}>{formatTime(left)}</div>
+
             <div class="hud__row">
               <div class="hud__coins" key={pop}><span class="hud__coin" aria-hidden="true" />{st.coins}</div>
               <div class="hud__lives" aria-label={`${st.lives} חיים`}>
                 {[0, 1, 2].map(i => <Heart size={30} fill={i < st.lives ? '#ff4d5e' : 'transparent'} color="#fff" strokeWidth={2.5} />)}
               </div>
             </div>
+          </div>
+          <div class="timebar" role="progressbar" aria-label={`נשארו ${formatTime(left)}`} aria-valuemin={0} aria-valuemax={ROUND_S} aria-valuenow={left}>
+            <div class="timebar__fill" style={{ width: `${(left / ROUND_S) * 100}%` }} />
+            <span class="timebar__icon" aria-hidden="true"><Zap size={18} fill="currentColor" /></span>
+            <span class="timebar__text">{formatTime(left)}</span>
           </div>
           {fps > 0 && fps < 15 && <div class="play__slow">המכשיר איטי ({fps} fps). סגור אפליקציות ברקע</div>}
         </>
@@ -232,20 +241,20 @@ export function Play() {
         </div></div>
       )}
       {phase === 'over' && (
-        <div class="overlay"><div class="run__over">
-          <div class="run__over-title">{st.lives > 0 ? 'הזמן נגמר!' : 'סוף הריצה'}</div>
-          {result?.newRecord && <div class="play__newrec">שיא חדש!</div>}
-          <div class="run__over-score">{st.score.toLocaleString('he-IL')}</div>
-          {result && <Medal kind={result.round.medal} size={56} label={result.round.medal} />}
-          <div class="run__over-sub">{st.coins} מטבעות · {Math.floor(st.distance)} מ׳ · +{formatTime(result?.round.activeS ?? 0)} בתנועה</div>
-          {result && <div class="play__goal"><ProgressRing value={Math.min(result.done, result.goal)} max={result.goal} size={84} ofLabel="מתוך" />
+        <div class="results" role="dialog" aria-labelledby="res-t">
+          <div class="results__confetti" aria-hidden="true">{Array.from({ length: 18 }, (_, i) => <i style={{ '--i': i } as never} />)}</div>
+          <h1 id="res-t" class="results__title">{st.lives > 0 ? 'הזמן נגמר!' : 'סוף הריצה'}</h1>
+          {result?.newRecord && <div class="results__rec">שיא חדש!</div>}
+          <div class="results__score">{st.score.toLocaleString('he-IL')}</div>
+          {result && <Medal kind={result.round.medal} size={110} ribbon label={{ none: 'בלי מדליה', bronze: 'מדליית ארד', silver: 'מדליית כסף', gold: 'מדליית זהב' }[result.round.medal]} />}
+          {result && <div class="results__plus">+{formatTime(result.round.activeS)} להיום</div>}
+          <div class="results__sub">{st.coins} מטבעות · {Math.floor(st.distance)} מ׳</div>
+          {result && <div class="results__goal"><ProgressRing value={Math.min(result.done, result.goal)} max={result.goal} size={96} ofLabel="מתוך" />
             <span>{result.done >= result.goal ? 'היום הוחתם! 🎉' : `עוד ${formatTime(result.goal - result.done)} להיום`}</span></div>}
-          <div class="play__status" style={{ position: 'static' }}><HandsMeter v={hands} /><span>ידיים למעלה לעוד ריצה</span></div>
-          <div style={{ display: 'flex', gap: 'var(--sp-3)' }}>
-            <Button variant="secondary" onClick={go}><RotateCcw size={20} aria-hidden="true" /> עוד ריצה</Button>
-            <Button variant="ghost" style={{ color: '#fff' }} onClick={() => (location.hash = '')}>לבית</Button>
-          </div>
-        </div></div>
+          <div class="results__hands"><HandsMeter v={hands} /><span>ידיים למעלה לעוד ריצה</span></div>
+          <Button size="lg" onClick={go}>עוד ריצה</Button>
+          <Button variant="ghost" onClick={() => (location.hash = '')}><House size={20} aria-hidden="true" /> לבית</Button>
+        </div>
       )}
     </div>
   );

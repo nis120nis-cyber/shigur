@@ -26,6 +26,15 @@
   --c-rock: #c4572e;
   --c-rock-dark: #7f2f1d;
   --c-sand: #e9b27a;
+  --c-ink: #3b1d12;
+  --c-accent-top: #e0620f;
+  --c-accent-btm: #d4480c;
+  --c-accent-edge: #8f2f08;
+  --c-accent-2-edge: #45237a;
+  --c-cream: #fff7ec;
+  --c-ring-fill: #e8661a;
+  --c-gold: #f4b524;
+  --c-gold-dark: #b9790a;
   --font-sans: Rubik, system-ui, -apple-system, 'Segoe UI', Arial, sans-serif;
   --fs-xs: 13px;
   --lh-xs: 18px;
@@ -69,6 +78,9 @@
   --sh-card: 0 2px 6px rgba(42,26,20,.08), 0 1px 2px rgba(42,26,20,.06);
   --sh-pop: 0 16px 40px rgba(42,26,20,.20);
   --sh-glow: 0 0 0 6px rgba(194,65,12,.25);
+  --sh-chunky: 0 5px 0 var(--c-ink);
+  --sh-btn: 0 5px 0 var(--c-accent-edge);
+  --sh-card-ink: 0 4px 0 rgba(59,29,18,.9);
   --m-fast: 120ms;
   --m-base: 220ms;
   --m-slow: 420ms;

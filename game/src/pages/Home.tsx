@@ -33,6 +33,10 @@ export function Home() {
 
   return (
     <main class="home">
+      <div class="home__brand">
+        <span class="home__logo" aria-hidden="true"><CanyonArt /></span>
+        <div><div class="home__name">ריצת הקניון</div><div class="home__tag">5 דקות של תנועה, כל בוקר</div></div>
+      </div>
       <header class="home__top">
         <SelectChip label="אורך האימון היומי" value={len} options={[5, 10, 20]} unit="דק׳"
           onChange={v => { setLen(v); s.setSessionMin(v); }} />
@@ -44,7 +48,7 @@ export function Home() {
           hello={`${greeting()} · יום ${s.dayNumber(today)}`}
           left={left > 0 ? `עוד ${formatTime(left)} להיום` : 'היום הוחתם! 🎉'}
           adds={game.ready ? `${game.title} מוסיפה עד ${game.lengthMin} דק׳` : 'המשחק הזה יגיע בקרוב'}
-          value={Math.min(done, goal)} max={goal} ofLabel="מתוך" />
+          value={Math.min(done, goal)} max={goal} ofLabel="מתוך" size={104} />
         <ol class="week" aria-label="השבוע">
           {week.map(d => (
             <li class={`${d.stamped ? 'is-stamped' : ''} ${d.today ? 'is-today' : ''} ${d.future ? 'is-future' : ''}`}
@@ -68,7 +72,7 @@ export function Home() {
             : game.ready ? <>עוד לא שיחקת · ארד ב־{game.medals[0]}</> : <>&nbsp;</>}
         </div>
         <Button size="lg" disabled={!game.ready} onClick={() => (location.hash = '#/play')}>
-          {left > 0 ? 'יאללה, מתחילים' : 'עוד סיבוב'}
+          {left > 0 ? 'התחל' : 'עוד סיבוב'}
         </Button>
         <p class="home__privacy">המצלמה עובדת רק על המכשיר. שום תמונה לא נשמרת.</p>
       </div>

@@ -67,11 +67,11 @@ export function ProgressRing({ value, max, size = 120, ofLabel = 'of' }: { value
   );
 }
 
-export function GoalCard({ hello, left, adds, value, max, ofLabel }:
-  { hello: string; left: string; adds: string; value: number; max: number; ofLabel: string }) {
+export function GoalCard({ hello, left, adds, value, max, ofLabel, size = 120 }:
+  { hello: string; left: string; adds: string; value: number; max: number; ofLabel: string; size?: number }) {
   return (
     <div class="goal">
-      <ProgressRing value={value} max={max} ofLabel={ofLabel} />
+      <ProgressRing value={value} max={max} ofLabel={ofLabel} size={size} />
       <div>
         <div class="goal__hello">{hello}</div>
         <div class="goal__left">{left}</div>
@@ -122,11 +122,26 @@ export function Carousel({ children, count, label }: { children: ComponentChildr
 
 /* ---------- Medal ---------- */
 export type MedalKind = 'none' | 'bronze' | 'silver' | 'gold';
-export function Medal({ kind, size = 44, label }: { kind: MedalKind; size?: number; label?: string }) {
-  return (
+const MEDAL_FILL: Record<MedalKind, [string, string]> = {
+  none: ['#e9dccd', '#bfae9c'], bronze: ['#e09a5c', '#9c5a26'], silver: ['#e4e9ef', '#8d98a6'], gold: ['#ffd65a', '#c88a0a'],
+};
+export function Medal({ kind, size = 44, label, ribbon }: { kind: MedalKind; size?: number; label?: string; ribbon?: boolean }) {
+  if (!ribbon) return (
     <span class={`medal medal--${kind}`} style={{ width: size, height: size }} role="img" aria-label={label ?? kind}>
       <Star size={size * 0.55} fill="currentColor" strokeWidth={0} />
     </span>
+  );
+  const [hi, lo] = MEDAL_FILL[kind];
+  // our own medal: purple ribbon, outlined disc, star
+  return (
+    <svg class="medal-big" width={size} height={size * 1.35} viewBox="0 0 100 135" role="img" aria-label={label ?? kind}>
+      <path d="M22 0h22l14 46H36z" fill="#6d3fb8" stroke="var(--c-ink)" stroke-width="4" stroke-linejoin="round" />
+      <path d="M78 0H56L42 46h22z" fill="#8a5bd6" stroke="var(--c-ink)" stroke-width="4" stroke-linejoin="round" />
+      <circle cx="50" cy="88" r="40" fill={lo} stroke="var(--c-ink)" stroke-width="5" />
+      <circle cx="50" cy="85" r="33" fill={hi} />
+      <circle cx="50" cy="85" r="25" fill="none" stroke={lo} stroke-width="4" />
+      <path d="M50 66l5.6 11.6 12.8 1.7-9.3 8.9 2.3 12.6L50 94.8 38.6 100.8l2.3-12.6-9.3-8.9 12.8-1.7z" fill={lo} />
+    </svg>
   );
 }
 

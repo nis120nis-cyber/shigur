@@ -55,3 +55,13 @@ export function PlainArt({ hue, motif }: { hue: string; motif: 'notes' | 'wings'
     </svg>
   );
 }
+
+// Body outline for camera setup: a simple standing figure, drawn here.
+export function Silhouette({ ok }: { ok: boolean }) {
+  return (
+    <svg class={`sil ${ok ? 'is-ok' : ''}`} viewBox="0 0 200 520" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+      <path d="M100 18c20 0 34 15 34 35s-14 37-34 37-34-17-34-37 14-35 34-35z
+        M62 104c10-6 24-9 38-9s28 3 38 9l26 18c8 5 12 13 12 22l2 120c0 9-6 15-13 15s-12-6-13-14l-6-100-6 4v120l12 168c1 11-7 20-18 20-10 0-17-7-18-17l-11-150h-4l-11 150c-1 10-8 17-18 17-11 0-19-9-18-20l12-168V154l-6-4-6 100c-1 8-6 14-13 14s-13-6-13-15l2-120c0-9 4-17 12-22z" />
+    </svg>
+  );
+}
