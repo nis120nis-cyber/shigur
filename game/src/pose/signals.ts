@@ -66,6 +66,9 @@ export class PoseSignals {
   baseline?: Baseline;
   ready = false;
   activeS = 0;
+  /** Running-in-place effort, 0 (standing) .. 1 (running hard): how fast the knees pump. Drives the runner's speed. */
+  effort = 0;
+  private prevKnee?: [number, number];
   outOfFrameS = 0;
   private cal: Body[] = [];
   // light smoothing: responsive first (latency matters more than a little jitter)
@@ -115,6 +118,19 @@ export class PoseSignals {
     const B = this.baseline, T = B.torso;
     const hipY = this.fHipY.filter(b.hip.y, t);
     const shX = this.fShX.filter(b.shoulder.x, t);
+
+    // running in place: knees pumping relative to the hips (so jumps and squats barely count)
+    const kl = lm![I.lKnee], kr = lm![I.rKnee];
+    const decay = 1 - Math.exp(-dt / 0.35); // ~0.35 s response, frame-rate independent
+    if (vis(kl) && vis(kr)) {
+      const k: [number, number] = [(kl.y - b.hip.y) / T, (kr.y - b.hip.y) / T];
+      if (this.prevKnee && dt > 0) {
+        const pump = (Math.abs(k[0] - this.prevKnee[0]) + Math.abs(k[1] - this.prevKnee[1])) / dt; // torso lengths / s
+        const target = Math.min(1, Math.max(0, (pump - 0.6) / 2.4));
+        this.effort += (target - this.effort) * decay;
+      }
+      this.prevKnee = k;
+    } else this.effort += (0 - this.effort) * decay;
 
     // active time: any real movement of the hips or shoulders
     if (this.prevHipY !== undefined && this.prevShX !== undefined) {

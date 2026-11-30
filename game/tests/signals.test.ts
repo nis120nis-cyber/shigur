@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { PoseSignals, placement, type Lm, type Signal } from '../src/pose/signals.ts';
 
 // Synthetic person in a 0..1 frame. cx = horizontal centre, hipY = hip height, s = scale (torso length).
-function person({ cx = 0.5, hipY = 0.6, s = 0.18, handsUp = false } = {}): Lm[] {
+function person({ cx = 0.5, hipY = 0.6, s = 0.18, handsUp = false, liftL = 0, liftR = 0 } = {}): Lm[] {
   const lm: Lm[] = Array.from({ length: 33 }, () => ({ x: cx, y: hipY, visibility: 0.9 }));
   const sh = hipY - s;
   const set = (i: number, x: number, y: number) => { lm[i] = { x, y, visibility: 0.95 }; };
@@ -13,7 +13,7 @@ function person({ cx = 0.5, hipY = 0.6, s = 0.18, handsUp = false } = {}): Lm[] 
   const wy = handsUp ? sh - s * 1.1 : hipY;
   set(15, cx + s * 0.45, wy); set(16, cx - s * 0.45, wy);
   set(23, cx + s * 0.2, hipY); set(24, cx - s * 0.2, hipY);
-  set(25, cx + s * 0.2, hipY + s * 0.9); set(26, cx - s * 0.2, hipY + s * 0.9);
+  set(25, cx + s * 0.2, hipY + s * (0.9 - liftL)); set(26, cx - s * 0.2, hipY + s * (0.9 - liftR));
   set(27, cx + s * 0.2, hipY + s * 1.8); set(28, cx - s * 0.2, hipY + s * 1.8);
   return lm;
 }
@@ -125,4 +125,35 @@ test('slow swaying does not fire a jump', () => {
   const p = calibrated();
   const frames = Array.from({ length: 120 }, (_, i) => person({ hipY: 0.6 - Math.abs(Math.sin(i / 10)) * 0.18 * 0.12 }));
   assert.equal(run(p, frames).includes('jump'), false);
+});
+
+// knees pumping: each knee lifts by `amp` torso lengths, alternating, `hz` strides per second
+const runInPlace = (amp: number, hz: number, n: number) => Array.from({ length: n }, (_, i) => {
+  const ph = (i / 30) * hz * Math.PI * 2;
+  return person({ liftL: Math.max(0, Math.sin(ph)) * amp, liftR: Math.max(0, -Math.sin(ph)) * amp });
+});
+
+test('effort: standing still is ~0', () => {
+  const p = calibrated();
+  run(p, hold(person(), 60));
+  assert.ok(p.effort < 0.05, `effort ${p.effort}`);
+});
+
+test('effort: running in place hard is high, gentle jogging is in between', () => {
+  const hard = calibrated(); run(hard, runInPlace(0.5, 1.4, 90));
+  const easy = calibrated(); run(easy, runInPlace(0.2, 1.0, 90));
+  assert.ok(hard.effort > 0.8, `hard ${hard.effort}`);
+  assert.ok(easy.effort > 0.1 && easy.effort < hard.effort - 0.3, `easy ${easy.effort}`);
+});
+
+test('effort drops within about a second of stopping', () => {
+  const p = calibrated(); run(p, runInPlace(0.5, 1.4, 60));
+  run(p, hold(person(), 30), 20);
+  assert.ok(p.effort < 0.15, `effort ${p.effort}`);
+});
+
+test('a jump alone is not running (knees move with the hips)', () => {
+  const p = calibrated();
+  run(p, [...hold(person(), 5), ...hold(person({ hipY: 0.6 - 0.18 * 0.5 }), 8), ...hold(person(), 10)]);
+  assert.ok(p.effort < 0.3, `effort ${p.effort}`);
 });

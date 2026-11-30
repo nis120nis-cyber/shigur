@@ -317,3 +317,9 @@ body { background: var(--c-bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.
 @media (max-width: 420px) { .home__top .tv-btn { padding: 0 10px; } .home__top .tv-btn__label { display: none; } }
 .hud__oops { font-weight: 900; font-size: 28px; color: #fff; -webkit-text-stroke: 4px #b42318; paint-order: stroke fill; animation: oops .7s ease-out forwards; }
 @keyframes oops { 0% { transform: scale(.5); opacity: 0; } 20% { transform: scale(1.15); opacity: 1; } 100% { transform: translateY(-14px); opacity: 0; } }
+.nudge { position: absolute; inset-inline: 0; inset-block-start: 38%; margin: auto; width: fit-content; pointer-events: none;
+  font-size: clamp(34px, 10vw, 64px); font-weight: 900; color: #fff; -webkit-text-stroke: 6px var(--c-ink); paint-order: stroke fill;
+  filter: drop-shadow(0 4px 0 rgba(59,29,18,.5)); animation: nudge .9s ease-in-out infinite alternate; }
+@keyframes nudge { from { transform: scale(.94) rotate(-3deg); } to { transform: scale(1.06) rotate(3deg); } }
+.results__kcal { font-weight: 800; font-size: var(--fs-lg); }
+.results__kcal span { font-weight: 600; font-size: var(--fs-sm); color: var(--c-text-muted); }

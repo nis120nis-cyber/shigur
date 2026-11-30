@@ -49,6 +49,8 @@ export function Play() {
   const [paused, setPaused] = useState(false);
   const [fps, setFps] = useState(0);
   const [inferMs, setInferMs] = useState(0);
+  const [nudge, setNudge] = useState(false);
+  const idle = useRef(0);
   const [st, setSt] = useState<RunState>({ score: 0, coins: 0, hits: 0, distance: 0, speed: 0, over: false });
   const [hit, setHit] = useState(0);
   const [pop, setPop] = useState(0);
@@ -96,6 +98,9 @@ export function Play() {
           if (out !== g.paused) { g.paused = out; setPaused(out); }
           if (out) return;
           g.setLane(p.lean);
+          g.setEffort(p.effort);
+          idle.current = p.effort < 0.18 ? idle.current + f.dt : 0;
+          setNudge(idle.current > 1.2);
           for (const s of signals) if (s === 'jump' || s === 'duck') g.act(s);
         }
       };
@@ -229,6 +234,7 @@ export function Play() {
               {hit > 0 && <div class="hud__oops" key={hit} aria-hidden="true">אופס!</div>}
             </div>
           </div>
+          {nudge && phase === 'playing' && !paused && <div class="nudge" role="status">רוץ במקום! 🏃</div>}
           <div class="timebar" role="progressbar" aria-label={`נשארו ${formatTime(left)}`} aria-valuemin={0} aria-valuemax={ROUND_S} aria-valuenow={left}>
             <div class="timebar__fill" style={{ width: `${(left / ROUND_S) * 100}%` }} />
             <span class="timebar__icon" aria-hidden="true"><Zap size={18} fill="currentColor" /></span>
@@ -251,6 +257,7 @@ export function Play() {
           <div class="results__score">{st.score.toLocaleString('he-IL')}</div>
           {result && <Medal kind={result.round.medal} size={110} ribbon label={{ none: 'בלי מדליה', bronze: 'מדליית ארד', silver: 'מדליית כסף', gold: 'מדליית זהב' }[result.round.medal]} />}
           {result && <div class="results__plus">+{formatTime(result.round.activeS)} להיום</div>}
+          {result && <div class="results__kcal">🔥 כ־{kcal(result.round.activeS)} קלוריות <span>(הערכה)</span></div>}
           <div class="results__sub">{st.coins} מטבעות · {Math.floor(st.distance)} מ׳ · {st.hits === 0 ? 'בלי אף פגיעה' : `${st.hits} פגיעות`}</div>
           {result && <div class="results__goal"><ProgressRing value={Math.min(result.done, result.goal)} max={result.goal} size={96} ofLabel="מתוך" />
             <span>{result.done >= result.goal ? 'היום הוחתם! 🎉' : `עוד ${formatTime(result.goal - result.done)} להיום`}</span></div>}
@@ -262,6 +269,9 @@ export function Play() {
     </div>
   );
 }
+
+/** Rough estimate: running in place ≈ 8 METs, 70 kg body; kcal = MET × 3.5 × kg / 200 per minute. */
+function kcal(activeS: number) { return Math.round(8 * 3.5 * 70 / 200 * activeS / 60); }
 
 function HandsMeter({ v }: { v: number }) {
   return <span class="hands" style={{ '--p': v } as never}><Hand size={28} aria-hidden="true" /></span>;

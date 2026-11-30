@@ -286,6 +286,10 @@ export class Runner {
     if (a === 'duck') { this.duckT = 0.75; if (this.y > 0) this.vy = -16; }
   }
 
+  /** Running in place drives the speed: 0 = standing (the runner slows to a walk), 1 = running hard. */
+  private effort = 1; private effortS = 1; private stride = 0;
+  setEffort(e: number) { this.effort = Math.min(1, Math.max(0, e)); }
+
   /** Pose mode: the lane follows where the body is (-1, 0, 1). */
   setLane(l: -1 | 0 | 1) { if (!this.state.over) this.lane = l; }
   paused = false;
@@ -363,7 +367,10 @@ export class Runner {
     const st = this.state;
     this.t += dt;
     // stumble: slow down after a hit, then ease back up
-    st.speed = Math.min(26, 12 + this.t * 0.18) * (this.hurtT > 0 ? 0.55 + 0.45 * (1 - this.hurtT / STUMBLE_S) : 1);
+    this.effortS += (this.effort - this.effortS) * Math.min(1, dt * 3);
+    st.speed = Math.min(26, 12 + this.t * 0.18)
+      * (0.22 + 0.78 * this.effortS)                                                    // your running sets the pace
+      * (this.hurtT > 0 ? 0.55 + 0.45 * (1 - this.hurtT / STUMBLE_S) : 1);              // stumble after a hit
     const dz = st.speed * dt;
     st.distance += dz;
     st.score = Math.max(0, Math.floor(st.distance) + st.coins * 10 - st.hits * HIT_PENALTY);
@@ -405,7 +412,8 @@ export class Runner {
     this.coins = this.coins.filter(c => (gone(c.z) ? (this.scene.remove(c.mesh), false) : true));
 
     // runner animation
-    const R = this.runner, ph = this.t * (6 + st.speed * 0.35);
+    this.stride += dt * (2.2 + st.speed * 0.42); // legs follow the actual speed, down to a walk
+    const R = this.runner, ph = this.stride;
     const air = this.y > 0.01;
     R.root.position.set(this.x, this.y, 0);
     R.root.rotation.z = (this.lane * LANE_W - this.x) * 0.1;
