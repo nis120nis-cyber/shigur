@@ -4,6 +4,7 @@ import './styles/base.css';
 import { Design } from './pages/Design';
 import { Run } from './pages/Run';
 import { Play } from './pages/Play';
+import { Home } from './pages/Home';
 
 function App() {
   const [route, setRoute] = useState(location.hash);
@@ -15,7 +16,8 @@ function App() {
   if (route === '#/design') return <Design />;
   if (route === '#/demo') return <Run demo />;
   if (route === '#/keys') return <Run />;
-  return <Play />;
+  if (route === '#/play') return <Play />;
+  return <Home />;
 }
 
 render(<App />, document.getElementById('app')!);

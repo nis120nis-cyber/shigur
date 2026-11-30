@@ -270,6 +270,10 @@ export class Runner {
   /** Pose mode: the lane follows where the body is (-1, 0, 1). */
   setLane(l: -1 | 0 | 1) { if (!this.state.over) this.lane = l; }
   paused = false;
+  /** Seconds actually played (pauses don't count). */
+  get elapsed() { return this.t; }
+  /** End the round now (timer ran out). */
+  finish() { if (!this.state.over) { this.state.over = true; this.opts.onState?.({ ...this.state }); } }
 
   dispose() {
     cancelAnimationFrame(this.raf); this.ro.disconnect();

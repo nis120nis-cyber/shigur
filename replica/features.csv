@@ -3,18 +3,18 @@ Camera permission request with clear explanation,onboarding,must,yes,yes,"site: 
 Setup guide: prop phone a few steps back with full body in frame,onboarding,must,yes,yes,"site step 1; S05 live preview, body guide, too close / too far / partial"
 Calibration: detect full body before a round,onboarding,must,inferred,yes,needed by every pose game; 0.8 s steady then 24-frame baseline
 First-run plan: pick a daily time and get a 5-minute plan,onboarding,should,yes,no,shot 6: 'Your morning plan' + first week
-Home hub with today's workout and game picker,hub,must,yes,no,shot 3
-Daily goal of 5 active minutes with progress ring,hub,must,yes,no,shot 3: 0:00 of 5:00
-Day is 'stamped' when the goal is met,habit,must,yes,no,shot 3 and 6
-Streak counter,habit,must,yes,no,shot 5: day streak
+Home hub with today's workout and game picker,hub,must,yes,yes,shot 3; S04
+Daily goal of 5 active minutes with progress ring,hub,must,yes,yes,shot 3: 0:00 of 5:00; ring on home and results
+Day is 'stamped' when the goal is met,habit,must,yes,yes,shot 3 and 6; 3-minute floor in v1
+Streak counter,habit,must,yes,yes,shot 5: day streak
 Monthly calendar of stamped days,habit,should,yes,no,shot 5
-Personal best per game with medal tiers (bronze silver gold),progress,should,yes,no,shot 3 and 5
-New record celebration screen,progress,should,yes,no,shot 5
+Personal best per game with medal tiers (bronze silver gold),progress,should,yes,yes,shot 3 and 5; canyon: 300/800/1500
+New record celebration screen,progress,should,yes,partial,shot 5; banner on results; no separate screen
 Daily reminder notification at a chosen time,habit,should,yes,no,shot 6; web push on the web
 Phone mode vs TV mode toggle,platform,must,yes,no,shot 3 'Phone mode'
 Play on TV via AirPlay/Chromecast,platform,should,yes,no,web: Cast/Presentation API or a second-screen link
 Hands-up gesture to start or replay without touching the phone,controls,must,yes,yes,shot 5 'Hands up to play again'; 0.6 s hold with progress meter
-Round length 1-3 minutes,gameplay,must,yes,partial,game cards show 1-3 min; endless until 3 lives lost; timed rounds next
+Round length 1-3 minutes,gameplay,must,yes,yes,"game cards show 1-3 min; endless until 3 lives lost; timed rounds next; 2-minute timed rounds, paused time not counted"
 Game 1: endless lane runner (lean jump squat),games,must,yes,yes,"mechanic only; our own world and art, not a train-track runner look; 3D canyon runner driven by pose"
 Game 2: rhythm reach-squat-jump collect,games,should,yes,no,mechanic only
 Game 3: slice targets on the beat and duck hazards,games,could,yes,no,mechanic only
@@ -22,15 +22,15 @@ Game 4: step under and head falling balls,games,could,yes,no,mechanic only
 Game 5: flap arms to fly through gaps,games,could,yes,no,"mechanic only; our own look, not a pipe-and-bird look"
 Score HUD and hit feedback,gameplay,must,inferred,yes,
 Pause when the player leaves the frame,gameplay,must,inferred,yes,after 1 s out of frame; resumes on return
-Results screen (score active minutes medal),results,must,yes,partial,"score, coins, distance, active seconds; medal + goal ring missing"
+Results screen (score active minutes medal),results,must,yes,yes,"score, coins, distance, active seconds; medal + goal ring missing; score, medal, active time, goal ring, new record"
 Sound effects and music,feel,should,inferred,no,original audio only
 Free trial then yearly subscription,payments,should,yes,no,original: 3 days free then $19.99/year; replica-backend later
 Hebrew + English UI,i18n,should,no,no,original is English only: a gap
 Android and desktop support,platform,should,no,no,original is iPhone only: a gap the web version wins
 Original's name characters art game names levels and music,brand,skip,yes,skip,"owned by the original; several of its games also echo other famous games, which we avoid too"
 Original's player base and social following,growth,skip,yes,skip,not part of the product
-Session length setting (e.g. 5/10/20 min),hub,should,yes,no,user screenshot
+Session length setting (e.g. 5/10/20 min),hub,should,yes,yes,user screenshot
 Benchmark format: one run at the start then beat it at the end,habit,could,yes,no,user screenshot 'First and last'
-Daily goal ramps up from 3:00 on day 1,habit,should,yes,no,user screenshot
+Daily goal ramps up from 3:00 on day 1,habit,should,yes,yes,user screenshot; +1 min per stamped day up to the session length
 TV home: scene background with goal card and game bar; phone as remote,platform,should,yes,no,user screenshot
 Local currency pricing in ILS,payments,should,yes,no,original: ₪59.90/year in IL

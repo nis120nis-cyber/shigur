@@ -6,7 +6,11 @@ import { openCamera, loadPose, track, stopCamera, BONES, type CamError, type Pos
 
 const SIM = new URLSearchParams(location.search).has('sim');
 import { PoseSignals, placement, type Placement } from '../pose/signals';
-import { Button, ProgressRing, Cue } from '../ui';
+import { Button, ProgressRing, Cue, Medal, formatTime } from '../ui';
+import { store, GAMES, type Round } from '../data/store';
+
+const GAME = GAMES[0];
+const ROUND_S = GAME.lengthMin * 60;
 
 type Phase = 'intro' | 'loading' | 'error' | 'setup' | 'calibrating' | 'ready' | 'cue' | 'playing' | 'over';
 
@@ -45,6 +49,9 @@ export function Play() {
   const [hit, setHit] = useState(0);
   const [pop, setPop] = useState(0);
   const cleanup = useRef<() => void>();
+  const activeAtStart = useRef(0);
+  const [result, setResult] = useState<{ round: Round; newRecord: boolean; done: number; goal: number } | null>(null);
+  const [left, setLeft] = useState(ROUND_S);
 
   const setPhase = (p: Phase) => { phaseRef.current = p; setPhaseS(p); };
 
@@ -118,10 +125,27 @@ export function Play() {
     setTimeout(() => { setCue(''); newGame(); setPhase('playing'); }, seq.length * 700);
   }
 
+  function finishRound(s: RunState, elapsed: number) {
+    const st = store();
+    const activeS = Math.round(Math.min(elapsed, sig.current.activeS - activeAtStart.current));
+    const { round, newRecord } = st.addRound({ gameId: GAME.id, startedAt: new Date(Date.now() - elapsed * 1000).toISOString(), durationS: Math.round(elapsed), activeS, score: s.score });
+    setResult({ round, newRecord, done: st.activeToday(), goal: st.goalS() });
+    setPhase('over');
+  }
+
   function newGame() {
+    activeAtStart.current = sig.current.activeS;
+    setResult(null); setLeft(ROUND_S);
     game.current?.dispose();
     game.current = new Runner(stage.current!, {
-      onState: s => { setSt(s); if (s.over && phaseRef.current === 'playing') setPhase('over'); },
+      onState: s => {
+        setSt(s);
+        const g = game.current;
+        if (!g || phaseRef.current !== 'playing') return;
+        setLeft(Math.max(0, Math.ceil(ROUND_S - g.elapsed)));
+        if (!s.over && g.elapsed >= ROUND_S) g.finish();
+        if (s.over) finishRound(s, g.elapsed);
+      },
       onCoin: () => setPop(p => p + 1),
       onHit: () => { setHit(h => h + 1); navigator.vibrate?.(120); },
     });
@@ -190,6 +214,7 @@ export function Play() {
           {hit > 0 && <div class="run__hit" key={hit} aria-hidden="true" />}
           <div class="hud">
             <div class="hud__score">{st.score.toLocaleString('he-IL')}</div>
+            <div class="hud__time" aria-label={`נשארו ${left} שניות`}>{formatTime(left)}</div>
             <div class="hud__row">
               <div class="hud__coins" key={pop}><span class="hud__coin" aria-hidden="true" />{st.coins}</div>
               <div class="hud__lives" aria-label={`${st.lives} חיים`}>
@@ -208,11 +233,18 @@ export function Play() {
       )}
       {phase === 'over' && (
         <div class="overlay"><div class="run__over">
-          <div class="run__over-title">סוף הריצה</div>
+          <div class="run__over-title">{st.lives > 0 ? 'הזמן נגמר!' : 'סוף הריצה'}</div>
+          {result?.newRecord && <div class="play__newrec">שיא חדש!</div>}
           <div class="run__over-score">{st.score.toLocaleString('he-IL')}</div>
-          <div class="run__over-sub">{st.coins} מטבעות · {Math.floor(st.distance)} מ׳ · {Math.round(sig.current.activeS)} שנ׳ בתנועה</div>
+          {result && <Medal kind={result.round.medal} size={56} label={result.round.medal} />}
+          <div class="run__over-sub">{st.coins} מטבעות · {Math.floor(st.distance)} מ׳ · +{formatTime(result?.round.activeS ?? 0)} בתנועה</div>
+          {result && <div class="play__goal"><ProgressRing value={Math.min(result.done, result.goal)} max={result.goal} size={84} ofLabel="מתוך" />
+            <span>{result.done >= result.goal ? 'היום הוחתם! 🎉' : `עוד ${formatTime(result.goal - result.done)} להיום`}</span></div>}
           <div class="play__status" style={{ position: 'static' }}><HandsMeter v={hands} /><span>ידיים למעלה לעוד ריצה</span></div>
-          <Button variant="secondary" onClick={go}><RotateCcw size={20} aria-hidden="true" /> עוד ריצה</Button>
+          <div style={{ display: 'flex', gap: 'var(--sp-3)' }}>
+            <Button variant="secondary" onClick={go}><RotateCcw size={20} aria-hidden="true" /> עוד ריצה</Button>
+            <Button variant="ghost" style={{ color: '#fff' }} onClick={() => (location.hash = '')}>לבית</Button>
+          </div>
         </div></div>
       )}
     </div>
