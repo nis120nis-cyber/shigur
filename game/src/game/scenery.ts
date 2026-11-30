@@ -184,25 +184,28 @@ export function human(): Human {
 
   const root = new THREE.Group();
   const hips = new THREE.Group(); hips.position.y = 1.0; root.add(hips);
-  const pelvis = new THREE.Mesh(new THREE.SphereGeometry(0.2, 16, 12), shorts); pelvis.scale.set(1.25, 0.8, 0.85); hips.add(pelvis);
+  // shorts: one smooth shape from the waist over the hips (no separate pelvis ball)
+  const sProf = [[0.0, -0.16], [0.2, -0.16], [0.215, -0.06], [0.205, 0.04], [0.19, 0.1], [0.0, 0.1]].map(([x, y]) => new THREE.Vector2(x, y));
+  const pelvis = new THREE.Mesh(new THREE.LatheGeometry(sProf, 20), shorts); pelvis.scale.z = 0.68; hips.add(pelvis);
   const spine = new THREE.Group(); spine.position.y = 0.05; hips.add(spine);
   // torso: lathe for a V-shaped athletic chest
-  const prof = [[0.17, 0], [0.2, 0.12], [0.22, 0.3], [0.26, 0.48], [0.25, 0.56], [0.12, 0.62]].map(([x, y]) => new THREE.Vector2(x, y));
-  const torso = new THREE.Mesh(new THREE.LatheGeometry(prof, 16), top); torso.scale.z = 0.62; spine.add(torso);
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.12, 10), skin); neck.position.y = 0.66; spine.add(neck);
-  const head = new THREE.Group(); head.position.y = 0.82; spine.add(head);
-  const skull = new THREE.Mesh(new THREE.SphereGeometry(0.13, 16, 12), skin); skull.scale.set(0.9, 1.08, 1); head.add(skull);
-  const hairCap = new THREE.Mesh(new THREE.SphereGeometry(0.135, 16, 10, 0, Math.PI * 2, 0, Math.PI / 1.9), hair); hairCap.position.y = 0.02; head.add(hairCap);
+  const prof = [[0.0, -0.02], [0.18, -0.02], [0.185, 0.1], [0.205, 0.25], [0.245, 0.4], [0.265, 0.5], [0.255, 0.57], [0.19, 0.62], [0.08, 0.66], [0.0, 0.66]].map(([x, y]) => new THREE.Vector2(x, y));
+  const torso = new THREE.Mesh(new THREE.LatheGeometry(prof, 28), top); torso.scale.z = 0.58; spine.add(torso);
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.08, 0.14, 14), skin); neck.position.y = 0.69; spine.add(neck);
+  const head = new THREE.Group(); head.position.y = 0.84; spine.add(head);
+  const skull = new THREE.Mesh(new THREE.SphereGeometry(0.12, 24, 18), skin); skull.scale.set(0.88, 1.1, 1); head.add(skull);
+  const hairCap = new THREE.Mesh(new THREE.SphereGeometry(0.126, 24, 14, 0, Math.PI * 2, 0, Math.PI / 1.75), hair); hairCap.scale.set(0.9, 1.08, 1.02); hairCap.position.y = 0.012; head.add(hairCap);
+  const nape = new THREE.Mesh(new THREE.SphereGeometry(0.1, 16, 10), hair); nape.scale.set(1, 0.55, 0.6); nape.position.set(0, -0.03, -0.07); head.add(nape);
   const ear = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 6), skin); ear.position.set(0.12, 0, 0); head.add(ear, ear.clone().translateX(-0.24));
 
   const limbs: Record<string, THREE.Group> = {};
   for (const s of [-1, 1]) {
     const k = s < 0 ? 'L' : 'R';
     // arm: shoulder → upper arm → elbow → forearm → hand
-    const sh = new THREE.Group(); sh.position.set(s * 0.27, 0.52, 0); spine.add(sh);
-    const delt = new THREE.Mesh(new THREE.SphereGeometry(0.085, 10, 8), top); sh.add(delt);
-    const up = seg(0.28, 0.065, 0.05, skin); sh.add(up);
-    const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.078, 0.15, 12), top); sleeve.position.y = -0.06; up.add(sleeve);
+    const sh = new THREE.Group(); sh.position.set(s * 0.245, 0.54, 0); spine.add(sh);
+    const delt = new THREE.Mesh(new THREE.SphereGeometry(0.072, 14, 10), top); delt.scale.set(1, 1.15, 1); delt.position.y = -0.01; sh.add(delt);
+    const up = seg(0.28, 0.056, 0.045, skin); sh.add(up);
+    const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.074, 0.068, 0.15, 14), top); sleeve.position.y = -0.06; up.add(sleeve);
     const el = new THREE.Group(); el.position.y = -0.28; up.add(el);
     const fo = seg(0.25, 0.05, 0.04, skin); el.add(fo);
     const hand = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 8), skin); hand.position.y = -0.28; hand.scale.set(0.8, 1.1, 0.7); fo.add(hand);
@@ -226,31 +229,49 @@ export function human(): Human {
     root,
     animate(ph: number, air: boolean, duck: number, dt: number) {
       duckBlend += (duck - duckBlend) * Math.min(1, dt * 16);
+      const k = Math.min(1, dt * 18); // joints ease toward their targets instead of snapping
+      const to = (o: THREE.Object3D, ax: 'x' | 'y' | 'z', v: number) => { o.rotation[ax] += (v - o.rotation[ax]) * k; };
       const s = Math.sin(ph), c = Math.cos(ph * 2);
       const L = limbs;
+      let hipY = 1.03, lean = 0.22, twist = 0, sway = 0, drop = 0;
       if (air) {
         // tuck jump
-        L.hpL.rotation.x = -1.1; L.knL.rotation.x = 1.6; L.hpR.rotation.x = -0.6; L.knR.rotation.x = 1.1;
-        L.shL.rotation.x = -2.4; L.shR.rotation.x = -2.4; L.elL.rotation.x = -0.4; L.elR.rotation.x = -0.4;
-        spine.rotation.x = 0.15; hips.position.y = 1.0;
+        to(L.hpL, 'x', -1.1); to(L.knL, 'x', 1.6); to(L.hpR, 'x', -0.6); to(L.knR, 'x', 1.1);
+        to(L.shL, 'x', -2.4); to(L.shR, 'x', -2.4); to(L.elL, 'x', -0.4); to(L.elR, 'x', -0.4);
+        lean = 0.15; hipY = 1.0;
       } else {
         // run cycle captured from a real running video (see gait.json); right side = half a cycle later
         const cyc = ph / (Math.PI * 2);
-        L.hpL.rotation.x = -(gait('thigh', cyc) - LEAN); L.hpR.rotation.x = -(gait('thigh', cyc + 0.5) - LEAN);
-        L.knL.rotation.x = gait('knee', cyc) * KNEE; L.knR.rotation.x = gait('knee', cyc + 0.5) * KNEE;
-        L.anL.rotation.x = -0.25; L.anR.rotation.x = -0.25;
-        L.shL.rotation.x = -gait('arm', cyc) * 1.2; L.shR.rotation.x = -gait('arm', cyc + 0.5) * 1.2;
-        L.elL.rotation.x = -gait('elbow', cyc) * 1.15; L.elR.rotation.x = -gait('elbow', cyc + 0.5) * 1.15;
-        spine.rotation.x = 0.22; spine.rotation.y = s * 0.12;
-        hips.position.y = 1.03 + c * 0.035; // one bob per step
+        to(L.hpL, 'x', -(gait('thigh', cyc) - LEAN)); to(L.hpR, 'x', -(gait('thigh', cyc + 0.5) - LEAN));
+        to(L.knL, 'x', gait('knee', cyc) * KNEE); to(L.knR, 'x', gait('knee', cyc + 0.5) * KNEE);
+        to(L.anL, 'x', -0.25); to(L.anR, 'x', -0.25);
+        to(L.shL, 'x', -gait('arm', cyc) * 1.2); to(L.shR, 'x', -gait('arm', cyc + 0.5) * 1.2);
+        to(L.elL, 'x', -gait('elbow', cyc) * 1.15); to(L.elR, 'x', -gait('elbow', cyc + 0.5) * 1.15);
+        hipY = 1.03 + c * 0.035;   // one bob per step
+        twist = s;                 // pelvis turns with the swinging leg, shoulders turn the other way
+        sway = s;                  // weight shifts over the standing foot
+        drop = Math.sin(ph + 0.6); // the free side of the pelvis dips
       }
-      L.shL.rotation.z = 0.12; L.shR.rotation.z = -0.12;
+      // natural carriage: counter-rotation, side sway, pelvic drop, a head that stays level
+      to(hips, 'y', -twist * 0.14);
+      to(spine, 'y', twist * 0.28);
+      to(hips, 'z', drop * 0.05);
+      to(spine, 'z', -drop * 0.06);
+      to(spine, 'x', lean);
+      hips.position.x += (sway * 0.035 - hips.position.x) * k;
+      head.rotation.y = -(hips.rotation.y + spine.rotation.y);
+      head.rotation.z = -(hips.rotation.z + spine.rotation.z);
+      head.rotation.x = -spine.rotation.x * 0.55;
+      // arms swing slightly across the body and hang relaxed
+      to(L.shL, 'z', 0.1 + Math.max(0, gait('arm', ph / (Math.PI * 2))) * 0.15);
+      to(L.shR, 'z', -0.1 - Math.max(0, gait('arm', ph / (Math.PI * 2) + 0.5)) * 0.15);
+      hips.position.y += (hipY - hips.position.y) * k;
       // duck: deep crouch with torso folded forward
       if (duckBlend > 0.01) {
         const d = duckBlend;
         hips.position.y = THREE.MathUtils.lerp(hips.position.y, 0.55, d);
         spine.rotation.x = THREE.MathUtils.lerp(spine.rotation.x, 0.95, d);
-        for (const k of ['L', 'R']) { L['hp' + k].rotation.x = THREE.MathUtils.lerp(L['hp' + k].rotation.x, -1.3, d); L['kn' + k].rotation.x = THREE.MathUtils.lerp(L['kn' + k].rotation.x, 2.1, d); }
+        for (const q of ['L', 'R']) { L['hp' + q].rotation.x = THREE.MathUtils.lerp(L['hp' + q].rotation.x, -1.3, d); L['kn' + q].rotation.x = THREE.MathUtils.lerp(L['kn' + q].rotation.x, 2.1, d); }
       }
     },
   };

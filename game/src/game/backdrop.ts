@@ -117,7 +117,7 @@ export function backdropMesh(): THREE.Mesh {
   const geo = new THREE.CylinderGeometry(R, R, H, 96, 1, true, Math.PI * 0.5, Math.PI);
   const mat = new THREE.MeshBasicMaterial({ map: painted, side: THREE.BackSide, fog: false, depthWrite: false, toneMapped: false });
   const m = new THREE.Mesh(geo, mat);
-  m.position.set(0, 2.7 + H / 2 - horizonV * H, 0); // picture horizon at eye level
+  m.position.set(0, 3.3 + H / 2 - horizonV * H, 0); // picture horizon at eye level
   m.renderOrder = -1;
   new THREE.TextureLoader().load(BACKDROP_URL, tex => {
     tex.colorSpace = THREE.SRGBColorSpace;

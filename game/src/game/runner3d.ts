@@ -254,7 +254,7 @@ export class Runner {
     }
     s.add(this.runner.root);
     this.runner.root.rotation.y = Math.PI;
-    this.camera.position.set(0, 2.7, 5.6);
+    this.camera.position.set(0, 3.3, 5.8);
 
     // pre-fill the track so the first frame already has something to dodge
     for (let z = -18; z > -150; z -= 18) this.spawnRow(z);
@@ -398,8 +398,8 @@ export class Runner {
 
     // camera follows, sun shadow follows
     this.camera.position.x += (this.x * 0.6 - this.camera.position.x) * Math.min(1, dt * 6);
-    this.camera.position.y = 2.7 + this.y * 0.25;
-    this.camera.lookAt(this.x * 0.8, 1.7, -10);
+    this.camera.position.y = 3.3 + this.y * 0.25;
+    this.camera.lookAt(this.x * 0.8, 1.5, -10); // horizon sits above the runner's head
     this.sun.target.position.set(this.x, 0, -4);
     this.sun.position.set(this.x - 6, 14, -14);
 
