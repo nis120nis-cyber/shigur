@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { Camera, Hand, Zap, House } from 'lucide-preact';
 import { Silhouette } from '../ui/art';
 import { TvButton } from '../ui/TvHelp';
-const DEBUG = new URLSearchParams(location.search).has('debug');
+const DEBUG = /[?&#]debug\b|\bdebug\b/.test(location.href); // works before or after the #
 import { Runner, type RunState } from '../game/runner3d';
 import type { WorldId } from '../game/worlds';
 import { openCamera, loadPose, track, stopCamera, BONES, type CamError, type PoseFrame } from '../pose/detector';
@@ -53,6 +53,7 @@ export function Play() {
   const [fps, setFps] = useState(0);
   const [inferMs, setInferMs] = useState(0);
   const [nudge, setNudge] = useState(false);
+  const [effort, setEffort] = useState(0);
   const idle = useRef(0);
   const [st, setSt] = useState<RunState>({ score: 0, coins: 0, hits: 0, distance: 0, speed: 0, over: false });
   const [hit, setHit] = useState(0);
@@ -102,6 +103,7 @@ export function Play() {
           if (out) return;
           g.setLane(p.lean);
           g.setEffort(p.effort);
+          setEffort(p.effort);
           idle.current = p.effort < 0.18 ? idle.current + f.dt : 0;
           setNudge(idle.current > 1.2);
           for (const s of signals) if (s === 'jump' || s === 'duck') g.act(s);
@@ -183,7 +185,7 @@ export function Play() {
       <div class="run__stage" ref={stage} />
       {!inGame && <div class="play__bg" aria-hidden="true" />}
       {(phase === 'intro' || showCam) && <TvButton />}
-      {DEBUG && <div class="play__debug">{fps} fps · זיהוי {inferMs} ms</div>}
+      {DEBUG && <div class="play__debug">מצלמה {fps} fps · זיהוי {inferMs} ms · ציור {Math.round(game.current?.renderMs ?? 0)} ms · ריצה {Math.round(effort * 100)}%</div>}
 
       {/* camera: full screen during setup, picture-in-picture during play */}
       <div class={`cam ${showCam ? 'cam--full' : inGame ? 'cam--pip' : 'cam--hidden'}`}>
@@ -238,6 +240,12 @@ export function Play() {
               {hit > 0 && <div class="hud__oops" key={hit} aria-hidden="true">אופס!</div>}
             </div>
           </div>
+          {phase === 'playing' && (
+            <div class="effort" role="meter" aria-label="כמה מהר אתה רץ" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(effort * 100)}>
+              <div class="effort__fill" style={{ height: `${Math.round(effort * 100)}%` }} />
+              <span class="effort__icon" aria-hidden="true">🏃</span>
+            </div>
+          )}
           {nudge && phase === 'playing' && !paused && <div class="nudge" role="status">רוץ במקום! 🏃</div>}
           <div class="timebar" role="progressbar" aria-label={`נשארו ${formatTime(left)}`} aria-valuemin={0} aria-valuemax={ROUND_S} aria-valuenow={left}>
             <div class="timebar__fill" style={{ width: `${(left / ROUND_S) * 100}%` }} />

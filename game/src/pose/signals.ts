@@ -68,7 +68,7 @@ export class PoseSignals {
   activeS = 0;
   /** Running-in-place effort, 0 (standing) .. 1 (running hard): how fast the knees pump. Drives the runner's speed. */
   effort = 0;
-  private prevKnee?: [number, number];
+  private prevKnee?: number[];
   outOfFrameS = 0;
   private cal: Body[] = [];
   // light smoothing: responsive first (latency matters more than a little jitter)
@@ -119,14 +119,17 @@ export class PoseSignals {
     const hipY = this.fHipY.filter(b.hip.y, t);
     const shX = this.fShX.filter(b.shoulder.x, t);
 
-    // running in place: knees pumping relative to the hips (so jumps and squats barely count)
-    const kl = lm![I.lKnee], kr = lm![I.rKnee];
-    const decay = 1 - Math.exp(-dt / 0.35); // ~0.35 s response, frame-rate independent
-    if (vis(kl) && vis(kr)) {
-      const k: [number, number] = [(kl.y - b.hip.y) / T, (kr.y - b.hip.y) / T];
+    // running in place: knees (and ankles, when seen) pumping relative to the hips, so jumps and squats barely count
+    const kl = lm![I.lKnee], kr = lm![I.rKnee], al = lm![I.lAnkle], ar = lm![I.rAnkle];
+    const decay = 1 - Math.exp(-dt / 0.18); // ~0.2 s response, frame-rate independent
+    if (vis(kl) || vis(kr)) {
+      const rel = (p: Lm) => (vis(p) ? (p.y - b.hip.y) / T : NaN);
+      const k = [rel(kl), rel(kr), rel(al), rel(ar)];
       if (this.prevKnee && dt > 0) {
-        const pump = (Math.abs(k[0] - this.prevKnee[0]) + Math.abs(k[1] - this.prevKnee[1])) / dt; // torso lengths / s
-        const target = Math.min(1, Math.max(0, (pump - 0.6) / 2.4));
+        // speed of each joint pair (both legs, torso lengths per second); knees or feet, whichever moves more
+        const pair = (i: number, j: number) => { let sum = 0, n = 0; for (const q of [i, j]) { const v = k[q], pv = this.prevKnee![q]; if (!Number.isNaN(v) && !Number.isNaN(pv)) { sum += Math.abs(v - pv); n++; } } return n ? (sum / n) * 2 / dt : 0; };
+        const pump = Math.max(pair(0, 1), pair(2, 3) * 0.7);
+        const target = Math.min(1, Math.max(0, (pump - 0.3) / 1.8));
         this.effort += (target - this.effort) * decay;
       }
       this.prevKnee = k;

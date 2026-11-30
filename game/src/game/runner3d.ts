@@ -235,8 +235,10 @@ export class Runner {
     // phones: render at a capped resolution and skip MSAA, so the pose model gets the GPU time it needs
     const phone = matchMedia('(pointer: coarse)').matches;
     this.renderer = new THREE.WebGLRenderer({ antialias: !phone, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, phone ? 1.25 : 2));
-    this.renderer.shadowMap.enabled = true;
+    this.renderer.setPixelRatio(this.pixelRatio = Math.min(devicePixelRatio, phone ? 1 : 2));
+    // phones skip real-time shadows (the most expensive part); a soft blob under the runner stands in
+    this.renderer.shadowMap.enabled = !phone;
+    this.phone = phone;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     const W = this.world = WORLDS[this.opts.world ?? 'canyon'];
@@ -267,6 +269,14 @@ export class Runner {
       this.segments.push(g); s.add(g);
     }
     s.add(this.runner.root);
+    if (this.phone) {
+      // soft round shadow under the runner (instead of real-time shadows on phones)
+      const cv = document.createElement('canvas'); cv.width = cv.height = 64;
+      const g = cv.getContext('2d')!, gr = g.createRadialGradient(32, 32, 2, 32, 32, 32);
+      gr.addColorStop(0, 'rgba(0,0,0,.45)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+      this.blob = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.9), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthWrite: false }));
+      this.blob.rotation.x = -Math.PI / 2; s.add(this.blob);
+    }
     this.runner.root.rotation.y = Math.PI;
     // swap in the real character once it has loaded; the procedural runner covers the wait (and any failure)
     loadRunner().then(h => {
@@ -365,8 +375,17 @@ export class Runner {
     if (o.kind === 'arch' && dist < 4 && this.duckT <= 0) this.act('duck');
   }
 
+  private phone = false; private pixelRatio = 1; private frameMs = 16; private blob?: THREE.Mesh;
+  /** Smoothed time per rendered frame (ms), for the debug readout. */
+  get renderMs() { return this.frameMs; }
   private loop(now: number) {
     this.raf = requestAnimationFrame(this.loop);
+    // adaptive resolution: if frames get slow, render fewer pixels (down to 60%); recover when fast again
+    this.frameMs = this.frameMs * 0.92 + (now - this.last) * 0.08;
+    if (this.phone && this.t > 2) {
+      const target = this.frameMs > 24 ? Math.max(0.6, this.pixelRatio - 0.05) : this.frameMs < 17 ? Math.min(1, this.pixelRatio + 0.02) : this.pixelRatio;
+      if (Math.abs(target - this.pixelRatio) > 0.001) { this.pixelRatio = target; this.renderer.setPixelRatio(target); this.resize(); }
+    }
     const dt = Math.min(0.05, (now - this.last) / 1000); this.last = now;
     if (!this.state.over && !this.paused) this.step(dt);
     this.renderer.render(this.scene, this.camera);
@@ -376,7 +395,7 @@ export class Runner {
     const st = this.state;
     this.t += dt;
     // stumble: slow down after a hit, then ease back up
-    this.effortS += (this.effort - this.effortS) * Math.min(1, dt * 3);
+    this.effortS += (this.effort - this.effortS) * Math.min(1, dt * 6);
     st.speed = Math.min(26, 12 + this.t * 0.18)
       * (0.22 + 0.78 * this.effortS)                                                    // your running sets the pace
       * (this.hurtT > 0 ? 0.55 + 0.45 * (1 - this.hurtT / STUMBLE_S) : 1);              // stumble after a hit
@@ -425,6 +444,7 @@ export class Runner {
     const R = this.runner, ph = this.stride;
     const air = this.y > 0.01;
     R.root.position.set(this.x, this.y, 0);
+    if (this.blob) { this.blob.position.set(this.x, 0.02, 0.1); this.blob.scale.setScalar(1 / (1 + this.y * 0.4)); }
     R.root.rotation.z = (this.lane * LANE_W - this.x) * 0.1;
     R.animate(ph, air, ducking ? 1 : 0, dt);
     R.root.visible = this.hurtT > 0 ? Math.floor(this.hurtT * 12) % 2 === 0 : true;

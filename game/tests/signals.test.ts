@@ -157,3 +157,14 @@ test('a jump alone is not running (knees move with the hips)', () => {
   run(p, [...hold(person(), 5), ...hold(person({ hipY: 0.6 - 0.18 * 0.5 }), 8), ...hold(person(), 10)]);
   assert.ok(p.effort < 0.3, `effort ${p.effort}`);
 });
+
+test('effort: light jogging registers clearly (not just hard running)', () => {
+  const p = calibrated(); run(p, runInPlace(0.2, 1.0, 90));
+  assert.ok(p.effort > 0.2, `light jog effort ${p.effort}`);
+});
+
+test('effort responds fast: over half within half a second of starting to run', () => {
+  const p = calibrated(); run(p, hold(person(), 10));
+  run(p, runInPlace(0.5, 1.4, 15), 20); // 0.5 s
+  assert.ok(p.effort > 0.5, `effort after 0.5 s ${p.effort}`);
+});
