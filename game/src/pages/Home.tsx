@@ -16,6 +16,8 @@ export function Home() {
   const s = store();
   const [len, setLen] = useState(s.data.profile.sessionMin);
   const [sel, setSel] = useState(0);
+  const [jump, setJump] = useState<{ to: number }>();
+  const firstReady = GAMES.findIndex(g => g.ready);
   const today = localDate();
   const goal = s.goalS();
   const done = s.activeToday(today);
@@ -59,23 +61,37 @@ export function Home() {
         </ol>
       </div>
 
-      <Carousel count={GAMES.length} label="משחקים">
+      {/* roving focus: only the current card is in the Tab order; arrow keys move between cards */}
+      <div onKeyDown={e => {
+        const next = (dir: number) => { const n = Math.max(0, Math.min(GAMES.length - 1, sel + dir)); setSel(n); setJump({ to: n }); requestAnimationFrame(() => (document.querySelectorAll('.gcard')[n] as HTMLElement)?.focus({ preventScroll: true })); };
+        const rtl = document.dir === 'rtl' || document.documentElement.dir === 'rtl';
+        if (e.key === 'ArrowLeft') { e.preventDefault(); next(rtl ? 1 : -1); }
+        if (e.key === 'ArrowRight') { e.preventDefault(); next(rtl ? -1 : 1); }
+      }}>
+      <Carousel count={GAMES.length} label="משחקים" onIndex={setSel} jump={jump}>
         {GAMES.map((g, i) => (
           <GameCard key={g.id} title={g.title} pitch={g.pitch} selected={sel === i} locked={!g.ready}
-            onSelect={() => setSel(i)}
+            onSelect={() => { setSel(i); setJump({ to: i }); }} tabIndex={sel === i ? 0 : -1}
             art={g.id === 'canyon' ? <CanyonArt /> : <PlainArt hue={g.id === 'rhythm' ? '#6d3fb8' : '#1f7a4d'} motif={g.id === 'rhythm' ? 'notes' : 'wings'} />}
             chips={g.ready ? <Chip kind="category">{g.kind} · {g.lengthMin} דק׳</Chip> : <Chip kind="badge"><Lock size={14} aria-hidden="true" /> בקרוב</Chip>} />
         ))}
       </Carousel>
+      </div>
 
       <div class="home__pad home__bottom">
         <div class="home__best">
           {best ? <><Medal kind={best.medal} size={32} label={best.medal} /> השיא שלך: {best.score.toLocaleString('he-IL')}</>
             : game.ready ? <>עוד לא שיחקת · ארד ב־{game.medals[0]}</> : <>&nbsp;</>}
         </div>
-        <Button size="lg" disabled={!game.ready} onClick={() => (location.hash = '#/play')}>
+        {!game.ready && (
+          <div class="home__locked" role="status">
+            🔒 {game.title} יגיע בקרוב. בינתיים משחקים ב{GAMES[firstReady].title}.
+            <button class="home__back" onClick={() => setJump({ to: firstReady })}>חזרה ל{GAMES[firstReady].title}</button>
+          </div>
+        )}
+        {game.ready && <Button size="lg" onClick={() => (location.hash = '#/play')}>
           {left > 0 ? 'התחל' : 'עוד סיבוב'}
-        </Button>
+        </Button>}
         <p class="home__privacy">המצלמה עובדת רק על המכשיר. שום תמונה לא נשמרת.</p>
       </div>
     </main>

@@ -82,10 +82,10 @@ export function GoalCard({ hello, left, adds, value, max, ofLabel, size = 120 }:
 }
 
 /* ---------- GameCard / Carousel ---------- */
-export function GameCard({ title, pitch, art, chips, selected, locked, onSelect }:
-  { title: string; pitch: string; art: ComponentChildren; chips?: ComponentChildren; selected?: boolean; locked?: boolean; onSelect?: () => void }) {
+export function GameCard({ title, pitch, art, chips, selected, locked, onSelect, tabIndex }:
+  { title: string; pitch: string; art: ComponentChildren; chips?: ComponentChildren; selected?: boolean; locked?: boolean; onSelect?: () => void; tabIndex?: number }) {
   return (
-    <button class={`gcard ${locked ? 'gcard--locked' : ''}`} aria-pressed={selected} onClick={onSelect}>
+    <button class={`gcard ${locked ? 'gcard--locked' : ''}`} aria-pressed={selected} onClick={onSelect} tabIndex={tabIndex}>
       <div class="gcard__art" aria-hidden="true">{art}</div>
       <div class="gcard__shade" aria-hidden="true" />
       {chips && <div class="gcard__top">{chips}</div>}
@@ -95,18 +95,25 @@ export function GameCard({ title, pitch, art, chips, selected, locked, onSelect 
   );
 }
 
-export function Carousel({ children, count, label }: { children: ComponentChildren; count: number; label: string }) {
+/** Horizontal snap carousel. The card in the middle is the current one (reported through onIndex);
+ *  change `jump` to scroll to a card from outside. */
+export function Carousel({ children, count, label, onIndex, jump }:
+  { children: ComponentChildren; count: number; label: string; onIndex?: (i: number) => void; jump?: { to: number } }) {
   const ref = useRef<HTMLDivElement>(null);
   const [i, setI] = useState(0);
   useEffect(() => {
     const el = ref.current!;
     const on = () => {
-      const w = (el.firstElementChild as HTMLElement)?.offsetWidth || 1;
-      setI(Math.min(count - 1, Math.round(Math.abs(el.scrollLeft) / w)));
+      // the card whose centre is nearest the carousel's centre (works in RTL and LTR)
+      const mid = el.getBoundingClientRect().left + el.clientWidth / 2;
+      let best = 0, d = Infinity;
+      Array.from(el.children).forEach((c, n) => { const r = c.getBoundingClientRect(); const dd = Math.abs(r.left + r.width / 2 - mid); if (dd < d) { d = dd; best = n; } });
+      setI(best); onIndex?.(best);
     };
     el.addEventListener('scroll', on, { passive: true });
     return () => el.removeEventListener('scroll', on);
-  }, [count]);
+  }, [count, onIndex]);
+  useEffect(() => { if (jump) (ref.current!.children[jump.to] as HTMLElement)?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }); }, [jump]);
   const go = (n: number) => (ref.current!.children[n] as HTMLElement)?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
   return (
     <div>
