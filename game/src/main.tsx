@@ -15,7 +15,7 @@ function App() {
   }, []);
   if (route === '#/design') return <Design />;
   if (route.startsWith('#/demo')) return <Run demo key={route} />;
-  if (route === '#/keys') return <Run />;
+  if (route.startsWith('#/keys')) return <Run key={route} />;
   if (route.startsWith('#/play')) return <Play key={route} />;
   return <Home />;
 }

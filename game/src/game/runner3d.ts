@@ -13,7 +13,7 @@ export type Action = 'left' | 'right' | 'jump' | 'duck';
 export interface RunState { score: number; coins: number; hits: number; distance: number; speed: number; over: boolean }
 const HIT_PENALTY = 25;   // points lost per hit
 const STUMBLE_S = 1.0;    // seconds of slowed running after a hit
-export interface RunnerOptions { world?: WorldId; autopilot?: boolean; onState?: (s: RunState) => void; onHit?: () => void; onCoin?: () => void }
+export interface RunnerOptions { world?: WorldId; /** third person shows the runner; default is first person, like the original */ thirdPerson?: boolean; autopilot?: boolean; onState?: (s: RunState) => void; onHit?: () => void; onCoin?: () => void }
 
 const LANE_W = 2.6;
 const SEG_LEN = 36;
@@ -250,7 +250,7 @@ export class Runner {
 
     const s = this.scene;
     s.fog = new THREE.Fog(W.fog[0], W.fog[1], W.fog[2]); // blends the 3D world into its backdrop haze
-    s.add(makeSky(W), backdropMesh(W.paint, W.backdropUrl));
+    s.add(makeSky(W), backdropMesh(W.paint, W.backdropUrl, this.opts.thirdPerson ? 3.3 : 1.65));
     s.add(new THREE.HemisphereLight(W.hemi[0], W.hemi[1], W.hemi[2]));
     this.sun.color.set(W.sun[0]); this.sun.intensity = W.sun[1];
     this.sun.position.set(-6, 14, -10);
@@ -283,14 +283,16 @@ export class Runner {
     }
     this.runner.root.rotation.y = Math.PI;
     // swap in the real character once it has loaded; the procedural runner covers the wait (and any failure)
-    loadRunner().then(h => {
+    if (this.opts.thirdPerson) loadRunner().then(h => {
       if (this.disposed) return;
       h.root.rotation.y = Math.PI;
       h.root.position.copy(this.runner.root.position);
       s.remove(this.runner.root); s.add(h.root);
       this.runner = h;
     }).catch(e => console.warn('runner model not loaded, keeping the built-in runner', e));
-    this.camera.position.set(0, 3.3, 5.8);
+    this.fp = !this.opts.thirdPerson;
+    if (this.fp) { this.runner.root.visible = false; } // first person: you are the runner
+    this.camera.position.set(0, this.fp ? 1.65 : 3.3, this.fp ? 0.4 : 5.8);
 
     // pre-fill the track so the first frame already has something to dodge
     for (let z = -18; z > -150; z -= 18) this.spawnRow(z);
@@ -332,7 +334,7 @@ export class Runner {
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     // narrow phone screens need a wider view to see all three lanes
-    this.baseFov = this.camera.fov = w / h < 0.8 ? 72 : 58;
+    this.baseFov = this.camera.fov = this.fp ? (w / h < 0.8 ? 78 : 66) : (w / h < 0.8 ? 72 : 58);
     this.camera.updateProjectionMatrix();
   }
 
@@ -378,6 +380,7 @@ export class Runner {
     if (o.kind === 'arch' && dist < 4 && this.duckT <= 0) this.act('duck');
   }
 
+  private fp = true; private eyeY = 1.65;
   private baseFov = 58; private shakeT = 0; private lastStep = 0;
   private sparkles!: Sparkles; private lines!: SpeedLines; private dust!: Dust;
   private phone = false; private pixelRatio = 1; private frameMs = 16; private blob?: THREE.Mesh;
@@ -437,9 +440,12 @@ export class Runner {
       c.z += dz; c.mesh.position.z = c.z;
       c.mesh.rotation.y += dt * 4;
       c.mesh.position.y = c.y + Math.sin(this.t * 3 + c.z * 0.4) * 0.12; // float
-      if (!c.taken && c.lane === this.lane && Math.abs(c.z) < 0.9 && Math.abs(this.y + 1 - c.y) < 1.4) {
+      // first person: the glow fades as a coin comes close, and it is collected just before it reaches your face
+      if (this.fp) { const glow = c.mesh.children[0]; if (glow) glow.visible = c.z < -4; }
+      const reach = this.fp ? c.z > -1.6 && c.z < 0.5 : Math.abs(c.z) < 0.9;
+      if (!c.taken && c.lane === this.lane && reach && Math.abs(this.y + 1 - c.y) < 1.4) {
         c.taken = true; c.mesh.visible = false; st.coins += 1; this.opts.onCoin?.();
-        this.sparkles.burst(c.mesh.position);
+        if (!this.fp) this.sparkles.burst(c.mesh.position); // in first person they would burst in your face
       }
     }
     const gone = (z: number) => z > 12;
@@ -456,7 +462,7 @@ export class Runner {
     R.animate(ph, air, ducking ? 1 : 0, dt);
     // a puff of dust on every footstep
     const step = Math.floor(ph / Math.PI);
-    if (step !== this.lastStep && !air) { this.dust.puff(this.x + (step % 2 ? 0.15 : -0.15), 0); }
+    if (step !== this.lastStep && !air && !this.fp) { this.dust.puff(this.x + (step % 2 ? 0.15 : -0.15), 0); }
     this.lastStep = step;
     this.dust.update(dt, dz);
     this.sparkles.update(dt);
@@ -465,12 +471,22 @@ export class Runner {
     this.lines.update(dz, fast, this.camera.position.x);
     this.camera.fov += (this.baseFov + fast * 9 - this.camera.fov) * Math.min(1, dt * 3);
     this.camera.updateProjectionMatrix();
-    R.root.visible = this.hurtT > 0 ? Math.floor(this.hurtT * 12) % 2 === 0 : true;
+    R.root.visible = !this.fp && (this.hurtT > 0 ? Math.floor(this.hurtT * 12) % 2 === 0 : true);
+    if (this.blob) this.blob.visible = !this.fp;
 
     // camera follows, sun shadow follows
-    this.camera.position.x += (this.x * 0.6 - this.camera.position.x) * Math.min(1, dt * 6);
-    this.camera.position.y = 3.3 + this.y * 0.25;
-    this.camera.lookAt(this.x * 0.8, 1.5, -10); // horizon sits above the runner's head
+    if (this.fp) {
+      // first person: eyes ride the jump, drop on a duck, a light bob with each step, a small roll into lane changes
+      const eye = 1.65 + this.y * 0.9 - (ducking ? 0.85 : 0) + (air ? 0 : Math.abs(Math.sin(ph)) * 0.045);
+      this.eyeY += (eye - this.eyeY) * Math.min(1, dt * 14);
+      this.camera.position.set(this.x, this.eyeY, 0.4);
+      this.camera.lookAt(this.x, this.eyeY - 0.3, -12);
+      this.camera.rotateZ((this.lane * LANE_W - this.x) * 0.035);
+    } else {
+      this.camera.position.x += (this.x * 0.6 - this.camera.position.x) * Math.min(1, dt * 6);
+      this.camera.position.y = 3.3 + this.y * 0.25;
+      this.camera.lookAt(this.x * 0.8, 1.5, -10); // horizon sits above the runner's head
+    }
     if (this.shakeT > 0) { this.shakeT -= dt; const k = this.shakeT / 0.3; this.camera.position.x += (Math.random() - 0.5) * 0.22 * k; this.camera.position.y += (Math.random() - 0.5) * 0.16 * k; }
     this.sun.target.position.set(this.x, 0, -4);
     this.sun.position.set(this.x - 6, 14, -14);

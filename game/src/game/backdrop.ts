@@ -110,15 +110,15 @@ export function paintBackdrop(W = 2048, H = 1024): HTMLCanvasElement {
  * hand-painted canvas above stands in. No fog, no tone mapping: colours stay as painted.
  */
 /** paint: the world's painted backdrop (shown at once); url: an optional picture that replaces it when loaded. */
-export function backdropMesh(paint: (W: number, H: number) => HTMLCanvasElement = paintBackdrop, url?: string): THREE.Mesh {
+export function backdropMesh(paint: (W: number, H: number) => HTMLCanvasElement = paintBackdrop, url?: string, eye = 3.3): THREE.Mesh {
   const painted = new THREE.CanvasTexture(paint(2048, 1024));
   painted.colorSpace = THREE.SRGBColorSpace;
   // the Canva picture has its horizon 66% up; the painted 2:1 backdrops have it 40% up, at their own proportions
-  const R = 330, H = url ? 720 : 520, horizonV = url ? 0.66 : 0.4;
+  const R = 330, H = url ? 820 : 560, horizonV = url ? 0.66 : 0.4;
   const geo = new THREE.CylinderGeometry(R, R, H, 96, 1, true, Math.PI * 0.5, Math.PI);
   const mat = new THREE.MeshBasicMaterial({ map: painted, side: THREE.BackSide, fog: false, depthWrite: false, toneMapped: false });
   const m = new THREE.Mesh(geo, mat);
-  m.position.set(0, 3.3 + H / 2 - horizonV * H, 0); // picture horizon at eye level
+  m.position.set(0, eye + H / 2 - horizonV * H, 0); // picture horizon at eye level
   m.renderOrder = -1;
   if (url) new THREE.TextureLoader().load(url, tex => {
     tex.colorSpace = THREE.SRGBColorSpace;
