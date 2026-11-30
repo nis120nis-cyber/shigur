@@ -104,14 +104,25 @@ export function paintBackdrop(W = 2048, H = 1024): HTMLCanvasElement {
   return cv;
 }
 
-/** Big curved backdrop far behind the canyon, unaffected by fog. */
+/**
+ * Big curved backdrop far behind the canyon: the Canva painting (public/backdrop/canyon.jpg).
+ * A 180° arc keeps the 16:9 picture at its own proportions. Until the image loads, the
+ * hand-painted canvas above stands in. No fog, no tone mapping: colours stay as painted.
+ */
+export const BACKDROP_URL = import.meta.env.BASE_URL + 'backdrop/canyon.jpg';
 export function backdropMesh(): THREE.Mesh {
-  const tex = new THREE.CanvasTexture(paintBackdrop());
-  tex.colorSpace = THREE.SRGBColorSpace;
-  const geo = new THREE.CylinderGeometry(330, 330, 440, 64, 1, true, Math.PI * 0.75, Math.PI * 0.5);
-  const mat = new THREE.MeshBasicMaterial({ map: tex, side: THREE.BackSide, fog: false, depthWrite: false, toneMapped: false });
+  const painted = new THREE.CanvasTexture(paintBackdrop());
+  painted.colorSpace = THREE.SRGBColorSpace;
+  const R = 330, H = 720, horizonV = 0.66; // horizon sits 66% up the picture
+  const geo = new THREE.CylinderGeometry(R, R, H, 96, 1, true, Math.PI * 0.5, Math.PI);
+  const mat = new THREE.MeshBasicMaterial({ map: painted, side: THREE.BackSide, fog: false, depthWrite: false, toneMapped: false });
   const m = new THREE.Mesh(geo, mat);
-  m.position.set(0, 46, 0); // painting horizon (40% up) sits at eye level
+  m.position.set(0, 2.7 + H / 2 - horizonV * H, 0); // picture horizon at eye level
   m.renderOrder = -1;
+  new THREE.TextureLoader().load(BACKDROP_URL, tex => {
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 4;
+    mat.map = tex; mat.needsUpdate = true; painted.dispose();
+  });
   return m;
 }

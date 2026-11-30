@@ -32,7 +32,7 @@ function makeSky() {
   const geo = new THREE.SphereGeometry(400, 32, 16);
   const mat = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { top: { value: new THREE.Color(0x4a2a6e) }, mid: { value: new THREE.Color(0xef6f45) }, low: { value: new THREE.Color(0xffd08a) } },
+    uniforms: { top: { value: new THREE.Color(0x8f86a0) }, mid: { value: new THREE.Color(0xa59baa) }, low: { value: new THREE.Color(0xc5a398) } }, // matched to the Canva backdrop
     vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
     fragmentShader: `uniform vec3 top; uniform vec3 mid; uniform vec3 low; varying vec3 vP;
       void main(){ float h = clamp(vP.y, -0.1, 1.0);
@@ -235,7 +235,7 @@ export class Runner {
     Object.assign(this.renderer.domElement.style, { display: 'block', width: '100%', height: '100%' });
 
     const s = this.scene;
-    s.fog = new THREE.Fog(0xf0a06a, 40, 210);
+    s.fog = new THREE.Fog(0xc99280, 40, 210); // blends the 3D canyon into the Canva backdrop haze
     s.add(makeSky(), backdropMesh());
     s.add(new THREE.HemisphereLight(0xffe2c4, 0x8a4a5a, 1.35));
     this.sun.position.set(-6, 14, -10);
