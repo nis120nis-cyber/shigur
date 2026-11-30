@@ -1,6 +1,6 @@
 // S03 camera permission → S05 setup → calibration → S06 cue → S07 play (pose-controlled) → S08 results.
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { Camera, Heart, Hand, Zap, House } from 'lucide-preact';
+import { Camera, Hand, Zap, House } from 'lucide-preact';
 import { Silhouette } from '../ui/art';
 import { TvButton } from '../ui/TvHelp';
 const DEBUG = new URLSearchParams(location.search).has('debug');
@@ -13,7 +13,7 @@ import { Button, ProgressRing, Cue, Medal, formatTime } from '../ui';
 import { store, GAMES, type Round } from '../data/store';
 
 const GAME = GAMES[0];
-const ROUND_S = GAME.lengthMin * 60;
+const ROUND_S = Number(new URLSearchParams(location.search).get('round')) || GAME.lengthMin * 60; // ?round=N for testing
 
 type Phase = 'intro' | 'loading' | 'error' | 'setup' | 'calibrating' | 'ready' | 'cue' | 'playing' | 'over';
 
@@ -49,7 +49,7 @@ export function Play() {
   const [paused, setPaused] = useState(false);
   const [fps, setFps] = useState(0);
   const [inferMs, setInferMs] = useState(0);
-  const [st, setSt] = useState<RunState>({ score: 0, coins: 0, lives: 3, distance: 0, speed: 0, over: false });
+  const [st, setSt] = useState<RunState>({ score: 0, coins: 0, hits: 0, distance: 0, speed: 0, over: false });
   const [hit, setHit] = useState(0);
   const [pop, setPop] = useState(0);
   const cleanup = useRef<() => void>();
@@ -226,9 +226,7 @@ export function Play() {
 
             <div class="hud__row">
               <div class="hud__coins" key={pop}><span class="hud__coin" aria-hidden="true" />{st.coins}</div>
-              <div class="hud__lives" aria-label={`${st.lives} חיים`}>
-                {[0, 1, 2].map(i => <Heart size={30} fill={i < st.lives ? '#ff4d5e' : 'transparent'} color="#fff" strokeWidth={2.5} />)}
-              </div>
+              {hit > 0 && <div class="hud__oops" key={hit} aria-hidden="true">אופס!</div>}
             </div>
           </div>
           <div class="timebar" role="progressbar" aria-label={`נשארו ${formatTime(left)}`} aria-valuemin={0} aria-valuemax={ROUND_S} aria-valuenow={left}>
@@ -248,12 +246,12 @@ export function Play() {
       {phase === 'over' && (
         <div class="results" role="dialog" aria-labelledby="res-t">
           <div class="results__confetti" aria-hidden="true">{Array.from({ length: 18 }, (_, i) => <i style={{ '--i': i } as never} />)}</div>
-          <h1 id="res-t" class="results__title">{st.lives > 0 ? 'הזמן נגמר!' : 'סוף הריצה'}</h1>
+          <h1 id="res-t" class="results__title">{st.hits === 0 ? 'ריצה מושלמת!' : 'כל הכבוד!'}</h1>
           {result?.newRecord && <div class="results__rec">שיא חדש!</div>}
           <div class="results__score">{st.score.toLocaleString('he-IL')}</div>
           {result && <Medal kind={result.round.medal} size={110} ribbon label={{ none: 'בלי מדליה', bronze: 'מדליית ארד', silver: 'מדליית כסף', gold: 'מדליית זהב' }[result.round.medal]} />}
           {result && <div class="results__plus">+{formatTime(result.round.activeS)} להיום</div>}
-          <div class="results__sub">{st.coins} מטבעות · {Math.floor(st.distance)} מ׳</div>
+          <div class="results__sub">{st.coins} מטבעות · {Math.floor(st.distance)} מ׳ · {st.hits === 0 ? 'בלי אף פגיעה' : `${st.hits} פגיעות`}</div>
           {result && <div class="results__goal"><ProgressRing value={Math.min(result.done, result.goal)} max={result.goal} size={96} ofLabel="מתוך" />
             <span>{result.done >= result.goal ? 'היום הוחתם! 🎉' : `עוד ${formatTime(result.goal - result.done)} להיום`}</span></div>}
           <div class="results__hands"><HandsMeter v={hands} /><span>ידיים למעלה לעוד ריצה</span></div>

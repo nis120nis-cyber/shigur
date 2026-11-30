@@ -6,7 +6,10 @@ import { backdropMesh } from './backdrop';
 import { loadRunner } from './model';
 
 export type Action = 'left' | 'right' | 'jump' | 'duck';
-export interface RunState { score: number; coins: number; lives: number; distance: number; speed: number; over: boolean }
+// A workout never ends in failure: hits cost a little speed and points, only the timer ends a round.
+export interface RunState { score: number; coins: number; hits: number; distance: number; speed: number; over: boolean }
+const HIT_PENALTY = 25;   // points lost per hit
+const STUMBLE_S = 1.0;    // seconds of slowed running after a hit
 export interface RunnerOptions { autopilot?: boolean; onState?: (s: RunState) => void; onHit?: () => void; onCoin?: () => void }
 
 const LANE_W = 2.6;
@@ -223,7 +226,7 @@ export class Runner {
   private lane = 0; private x = 0; private y = 0; private vy = 0; private duckT = 0; private hurtT = 0; private t = 0;
   private nextSpawn = 30;
   private ro: ResizeObserver;
-  state: RunState = { score: 0, coins: 0, lives: 3, distance: 0, speed: 12, over: false };
+  state: RunState = { score: 0, coins: 0, hits: 0, distance: 0, speed: 12, over: false };
 
   constructor(private host: HTMLElement, private opts: RunnerOptions = {}) {
     // phones: render at a capped resolution and skip MSAA, so the pose model gets the GPU time it needs
@@ -359,10 +362,11 @@ export class Runner {
   private step(dt: number) {
     const st = this.state;
     this.t += dt;
-    st.speed = Math.min(26, 12 + this.t * 0.18);
+    // stumble: slow down after a hit, then ease back up
+    st.speed = Math.min(26, 12 + this.t * 0.18) * (this.hurtT > 0 ? 0.55 + 0.45 * (1 - this.hurtT / STUMBLE_S) : 1);
     const dz = st.speed * dt;
     st.distance += dz;
-    st.score = Math.floor(st.distance) + st.coins * 10;
+    st.score = Math.max(0, Math.floor(st.distance) + st.coins * 10 - st.hits * HIT_PENALTY);
     if (this.opts.autopilot) this.autopilot();
 
     // move the world toward the camera and recycle
@@ -386,8 +390,7 @@ export class Runner {
       if (o.hit || o.lane !== this.lane || Math.abs(o.z) > 0.8 || this.hurtT > 0) continue;
       const safe = o.kind === 'cactus' ? this.y > 1.1 : o.kind === 'arch' ? ducking : false;
       if (!safe) {
-        o.hit = true; this.hurtT = 1.2; st.lives -= 1; this.opts.onHit?.();
-        if (st.lives <= 0) st.over = true;
+        o.hit = true; this.hurtT = STUMBLE_S; st.hits += 1; this.opts.onHit?.();
       }
     }
     for (const c of this.coins) {

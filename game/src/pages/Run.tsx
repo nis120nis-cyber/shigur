@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { Heart, Pause } from 'lucide-preact';
+import { Pause } from 'lucide-preact';
 import { Runner, type Action, type RunState } from '../game/runner3d';
 import { Button } from '../ui';
 
@@ -11,7 +11,7 @@ const KEYS: Record<string, Action> = {
 export function Run({ demo = false }: { demo?: boolean }) {
   const host = useRef<HTMLDivElement>(null);
   const game = useRef<Runner>();
-  const [st, setSt] = useState<RunState>({ score: 0, coins: 0, lives: 3, distance: 0, speed: 0, over: false });
+  const [st, setSt] = useState<RunState>({ score: 0, coins: 0, hits: 0, distance: 0, speed: 0, over: false });
   const [pop, setPop] = useState(0);
   const [hit, setHit] = useState(0);
   const [round, setRound] = useState(0);
@@ -48,9 +48,7 @@ export function Run({ demo = false }: { demo?: boolean }) {
         <div class="hud__score" aria-label={`ניקוד ${st.score}`}>{st.score.toLocaleString('he-IL')}</div>
         <div class="hud__row">
           <div class="hud__coins" key={pop}><span class="hud__coin" aria-hidden="true" />{st.coins}</div>
-          <div class="hud__lives" aria-label={`${st.lives} חיים`}>
-            {[0, 1, 2].map(i => <Heart size={30} fill={i < st.lives ? '#ff4d5e' : 'transparent'} color="#fff" strokeWidth={2.5} />)}
-          </div>
+          {hit > 0 && <div class="hud__oops" key={hit} aria-hidden="true">אופס!</div>}
         </div>
       </div>
       <button class="icon-btn run__pause" aria-label="השהה"><Pause size={26} /></button>

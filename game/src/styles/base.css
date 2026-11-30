@@ -315,3 +315,5 @@ body { background: var(--c-bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.
 .home__top .chip--select { font-size: var(--fs-base); padding-inline: 12px; min-height: 44px; }
 .home__top .chip--streak { padding: 8px 12px; }
 @media (max-width: 420px) { .home__top .tv-btn { padding: 0 10px; } .home__top .tv-btn__label { display: none; } }
+.hud__oops { font-weight: 900; font-size: 28px; color: #fff; -webkit-text-stroke: 4px #b42318; paint-order: stroke fill; animation: oops .7s ease-out forwards; }
+@keyframes oops { 0% { transform: scale(.5); opacity: 0; } 20% { transform: scale(1.15); opacity: 1; } 100% { transform: translateY(-14px); opacity: 0; } }
