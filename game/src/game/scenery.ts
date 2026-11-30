@@ -2,6 +2,7 @@
 // round boulder, spiky agave, distant stone arch, and an articulated human runner.
 // Everything is generated here (no external models or textures).
 import * as THREE from 'three';
+import GAIT from './gait.json';
 
 /* ---------- tiny value noise, periodic in x so segments tile seamlessly ---------- */
 function hash(x: number, y: number) { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); }
@@ -150,6 +151,15 @@ export function agave() {
   return g;
 }
 
+/* ---------- captured gait: sample a joint curve at a phase (cycles, wraps) ---------- */
+type GaitKey = 'thigh' | 'knee' | 'arm' | 'elbow';
+const LEAN = 0.24;  // the capture is relative to the leaning torso; our pelvis stays upright
+const KNEE = 1.25;  // the video runs slowly; game speed asks for a slightly deeper knee fold
+function gait(k: GaitKey, p: number) {
+  const a = GAIT[k] as number[], n = a.length, x = (((p % 1) + 1) % 1) * n, i = Math.floor(x), f = x - i;
+  return a[i] * (1 - f) + a[(i + 1) % n] * f;
+}
+
 /* ---------- articulated human runner ---------- */
 export interface Human {
   root: THREE.Group;
@@ -216,7 +226,7 @@ export function human(): Human {
     root,
     animate(ph: number, air: boolean, duck: number, dt: number) {
       duckBlend += (duck - duckBlend) * Math.min(1, dt * 16);
-      const s = Math.sin(ph), c = Math.cos(ph);
+      const s = Math.sin(ph), c = Math.cos(ph * 2);
       const L = limbs;
       if (air) {
         // tuck jump
@@ -224,14 +234,15 @@ export function human(): Human {
         L.shL.rotation.x = -2.4; L.shR.rotation.x = -2.4; L.elL.rotation.x = -0.4; L.elR.rotation.x = -0.4;
         spine.rotation.x = 0.15; hips.position.y = 1.0;
       } else {
-        // run cycle: thighs swing opposite, knees fold on the back swing, arms counter-swing with bent elbows
-        L.hpL.rotation.x = -s * 0.9; L.hpR.rotation.x = s * 0.9;
-        L.knL.rotation.x = Math.max(0, -s) * 1.6 + 0.15; L.knR.rotation.x = Math.max(0, s) * 1.6 + 0.15;
-        L.anL.rotation.x = -0.2; L.anR.rotation.x = -0.2;
-        L.shL.rotation.x = s * 0.85; L.shR.rotation.x = -s * 0.85;
-        L.elL.rotation.x = -1.5 - Math.max(0, -s) * 0.3; L.elR.rotation.x = -1.5 - Math.max(0, s) * 0.3;
+        // run cycle captured from a real running video (see gait.json); right side = half a cycle later
+        const cyc = ph / (Math.PI * 2);
+        L.hpL.rotation.x = -(gait('thigh', cyc) - LEAN); L.hpR.rotation.x = -(gait('thigh', cyc + 0.5) - LEAN);
+        L.knL.rotation.x = gait('knee', cyc) * KNEE; L.knR.rotation.x = gait('knee', cyc + 0.5) * KNEE;
+        L.anL.rotation.x = -0.25; L.anR.rotation.x = -0.25;
+        L.shL.rotation.x = -gait('arm', cyc) * 1.2; L.shR.rotation.x = -gait('arm', cyc + 0.5) * 1.2;
+        L.elL.rotation.x = -gait('elbow', cyc) * 1.15; L.elR.rotation.x = -gait('elbow', cyc + 0.5) * 1.15;
         spine.rotation.x = 0.22; spine.rotation.y = s * 0.12;
-        hips.position.y = 1.0 + Math.abs(c) * 0.06;
+        hips.position.y = 1.03 + c * 0.035; // one bob per step
       }
       L.shL.rotation.z = 0.12; L.shR.rotation.z = -0.12;
       // duck: deep crouch with torso folded forward

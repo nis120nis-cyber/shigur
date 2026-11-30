@@ -1,0 +1,12 @@
+<!doctype html><meta charset="utf-8"><body><script type="module">
+import { FilesetResolver, PoseLandmarker } from '@mediapipe/tasks-vision';
+const files = await FilesetResolver.forVisionTasks('/mediapipe/');
+const pose = await PoseLandmarker.createFromOptions(files, { baseOptions: { modelAssetPath: '/mediapipe/pose_landmarker_lite.task', delegate: 'CPU' }, runningMode: 'IMAGE', numPoses: 1 });
+const out = [];
+for (let i = 1; i <= window.N; i++) {
+  const img = new Image(); img.src = `/mocap-tmp/f${String(i).padStart(3, '0')}.jpg`; await img.decode();
+  const r = pose.detect(img);
+  out.push(r.worldLandmarks[0] ? r.worldLandmarks[0].map(p => [p.x, p.y, p.z, p.visibility]) : null);
+}
+window.RESULT = out;
+</script>
