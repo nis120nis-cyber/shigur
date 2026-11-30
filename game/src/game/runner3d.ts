@@ -1,7 +1,8 @@
 // Canyon run: a 3-lane runner in Three.js. All models are built in code (low-poly, flat-shaded).
 // Controls go through `act()`, so keyboard, swipes and (later) body pose all drive the same thing.
 import * as THREE from 'three';
-import { canyonWall, ground, stoneArch, logBarrier, boulder, agave, human } from './scenery';
+import { canyonWall, ground, logBarrier, boulder, agave, human } from './scenery';
+import { backdropMesh } from './backdrop';
 
 export type Action = 'left' | 'right' | 'jump' | 'duck';
 export interface RunState { score: number; coins: number; lives: number; distance: number; speed: number; over: boolean }
@@ -31,14 +32,16 @@ function makeSky() {
   const geo = new THREE.SphereGeometry(400, 32, 16);
   const mat = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { top: { value: new THREE.Color(0x4b2a7a) }, mid: { value: new THREE.Color(0xef6f45) }, low: { value: new THREE.Color(0xffd08a) } },
+    uniforms: { top: { value: new THREE.Color(0x4a2a6e) }, mid: { value: new THREE.Color(0xef6f45) }, low: { value: new THREE.Color(0xffd08a) } },
     vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
     fragmentShader: `uniform vec3 top; uniform vec3 mid; uniform vec3 low; varying vec3 vP;
       void main(){ float h = clamp(vP.y, -0.1, 1.0);
         vec3 c = mix(low, mid, smoothstep(0.0, 0.18, h)); c = mix(c, top, smoothstep(0.18, 0.6, h));
         gl_FragColor = vec4(c, 1.0); }`,
   });
-  return new THREE.Mesh(geo, mat);
+  const sky = new THREE.Mesh(geo, mat);
+  sky.renderOrder = -2; // behind the painted backdrop
+  return sky;
 }
 
 function makeSun() {
@@ -233,7 +236,7 @@ export class Runner {
 
     const s = this.scene;
     s.fog = new THREE.Fog(0xf0a06a, 40, 210);
-    s.add(makeSky(), makeSun(), makeMesas(this.r), stoneArch());
+    s.add(makeSky(), backdropMesh());
     s.add(new THREE.HemisphereLight(0xffe2c4, 0x8a4a5a, 1.35));
     this.sun.position.set(-6, 14, -10);
     this.sun.castShadow = true;
