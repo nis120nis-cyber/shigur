@@ -76,7 +76,7 @@ export function Home() {
         {GAMES.map((g, i) => (
           <GameCard key={g.id} title={g.title} pitch={g.pitch} selected={sel === i} locked={!g.ready}
             onSelect={() => { setSel(i); setJump({ to: i }); }} tabIndex={sel === i ? 0 : -1}
-            art={g.id === 'canyon' ? <CanyonArt /> : <img src={worldCard(g.id as WorldId)} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />}
+            art={<img src={g.id === 'canyon' ? import.meta.env.BASE_URL + 'backdrop/canyon.jpg' : worldCard(g.id as WorldId)} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />}
             chips={g.ready ? <Chip kind="category">{g.kind} · {g.lengthMin} דק׳</Chip> : <Chip kind="badge"><Lock size={14} aria-hidden="true" /> בקרוב</Chip>} />
         ))}
       </Carousel>

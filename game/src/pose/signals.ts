@@ -139,7 +139,7 @@ export class PoseSignals {
     if (this.prevHipY !== undefined && this.prevShX !== undefined) {
       const v = (Math.abs(hipY - this.prevHipY) + Math.abs(shX - this.prevShX)) / T / Math.max(dt, 1e-3);
       this.motion = this.motion * 0.85 + v * 0.15;
-      if (this.motion > 0.25) this.activeS += dt;
+      if (this.motion > 0.25 || this.effort > 0.15) this.activeS += dt; // moving the body or running in place
     }
     this.prevHipY = hipY; this.prevShX = shX;
 

@@ -168,3 +168,9 @@ test('effort responds fast: over half within half a second of starting to run', 
   run(p, runInPlace(0.5, 1.4, 15), 20); // 0.5 s
   assert.ok(p.effort > 0.5, `effort after 0.5 s ${p.effort}`);
 });
+
+test('running in place counts as active time (the daily goal fills)', () => {
+  const p = calibrated();
+  run(p, runInPlace(0.4, 1.3, 90)); // 3 s of running in place, hips barely move
+  assert.ok(p.activeS > 2, `active ${p.activeS}`);
+});
