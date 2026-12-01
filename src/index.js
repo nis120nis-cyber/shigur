@@ -441,13 +441,31 @@ async function serveSite(req, env, slug, rest, ctx) {
   const sitePath = "/" + path;
 
   const respond = (file, p, status = 200) => {
-    if (/\.html?$/i.test(p) && status === 200 && ctx && shouldCount(req)) ctx.waitUntil(recordView(env, slug));
-    return new Response(req.method === "HEAD" ? null : file.value, {
+    const isHtml = /\.html?$/i.test(p);
+    if (isHtml && status === 200 && ctx && shouldCount(req)) ctx.waitUntil(recordView(env, slug));
+    let body = file.value;
+    const extra = {};
+    // opt-in visitor id: a page that contains <meta name="shigur-visitor" content=""> gets a stable,
+    // anonymous id per visitor (first-party cookie, scoped to this site) so it can remember players
+    // even though hosted pages are sandboxed and cannot use cookies or localStorage themselves
+    if (isHtml && status === 200) {
+      const html = new TextDecoder().decode(body);
+      if (html.includes(VISITOR_META)) {
+        const ck = `sv_${slug.replace(/-/g, "_")}`;
+        const m = (req.headers.get("cookie") || "").match(new RegExp(`(?:^|;\\s*)${ck}=([a-z0-9]{24})(?:;|$)`));
+        const vid = m ? m[1] : [...crypto.getRandomValues(new Uint8Array(24))].map(x => "abcdefghijkmnpqrstuvwxyz23456789"[x % 32]).join("");
+        body = new TextEncoder().encode(html.replace(VISITOR_META, `<meta name="shigur-visitor" content="${vid}">`));
+        extra["set-cookie"] = `${ck}=${vid}; Path=/s/${slug}/; Max-Age=63072000; Secure; HttpOnly; SameSite=Lax`;
+        extra["cache-control"] = "private, no-store";
+      }
+    }
+    return new Response(req.method === "HEAD" ? null : body, {
       status,
       headers: {
         "content-type": file.type,
-        "cache-control": /\.html?$/i.test(p) ? "public, max-age=60" : "public, max-age=3600",
+        "cache-control": isHtml ? "public, max-age=60" : "public, max-age=3600",
         ...headersFor(rules, sitePath),
+        ...extra,
         ...SITE_SEC,
       },
     });
@@ -501,6 +519,7 @@ async function serveSite(req, env, slug, rest, ctx) {
   return new Response(exists ? "הדף לא נמצא" : "האתר לא קיים", { status: 404, headers: { "content-type": "text/plain; charset=utf-8", ...SITE_SEC } });
 }
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
+const VISITOR_META = '<meta name="shigur-visitor" content="">';
 
 // ---------- admin page ----------
 function adminPage(env) {

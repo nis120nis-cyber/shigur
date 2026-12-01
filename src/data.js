@@ -6,6 +6,10 @@
 //   • counters (likes, views...)          GET/POST /api/data/<slug>/n/<name>
 //  Collections whose name starts with "_" are PRIVATE: visitors can only
 //  write to them (e.g. a contact form); only the site owner reads them.
+//  Name suffixes with special behaviour:
+//   • "-1"   keep-latest: a new record replaces the previous ones (profiles, settings)
+//   • "-tmp" temporary: records are deleted after 2 days (game rooms, presence)
+//   • "-wk"  weekly: records are deleted after 35 days (weekly leaderboards)
 // =====================================================================
 
 const MAX_RECORD = 4 * 1024;        // bytes per record
@@ -55,6 +59,17 @@ const shape = r => {
   return { id: r.id, created: r.created, ...d };
 };
 
+// deletes expired records of "-tmp" (2 days) and "-wk" (35 days) collections; returns how many
+async function sweepExpired(env, slug) {
+  try {
+    const now = Date.now();
+    const r = await env.DB.prepare(
+      "DELETE FROM records WHERE site = ?1 AND ((coll LIKE '%-tmp' AND created < ?2) OR (coll LIKE '%-wk' AND created < ?3))"
+    ).bind(slug, now - 2 * 864e5, now - 35 * 864e5).run();
+    return (r.meta && r.meta.changes) || 0;
+  } catch { return 0; }
+}
+
 // ---------- public API used by hosted sites ----------
 export async function handlePublicData(req, env, slug, rest) {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
@@ -91,11 +106,19 @@ export async function handlePublicData(req, env, slug, rest) {
       try { data = JSON.parse(text); } catch { return out({ error: "invalid JSON" }, 400); }
       if (!data || typeof data !== "object" || Array.isArray(data)) return out({ error: "record must be an object" }, 400);
       delete data.id; delete data.created;
-      const { n } = await env.DB.prepare("SELECT COUNT(*) AS n FROM records WHERE site = ?1").bind(slug).first();
-      if (n >= MAX_RECORDS_PER_SITE) return out({ error: "this site's database is full" }, 507);
+      const keepLatest = name.endsWith("-1");
+      let { n } = await env.DB.prepare("SELECT COUNT(*) AS n FROM records WHERE site = ?1").bind(slug).first();
+      if (n >= MAX_RECORDS_PER_SITE * 0.9 || Math.random() < 0.05) n -= await sweepExpired(env, slug);
+      if (n >= MAX_RECORDS_PER_SITE) {
+        // a keep-latest record only replaces an existing one, so it never grows the database
+        const had = keepLatest && await env.DB.prepare("SELECT 1 FROM records WHERE site = ?1 AND coll = ?2 LIMIT 1").bind(slug, name).first();
+        if (!had) return out({ error: "this site's database is full" }, 507);
+      }
       const created = Date.now();
       const r = await env.DB.prepare("INSERT INTO records (site, coll, data, created) VALUES (?1, ?2, ?3, ?4)")
         .bind(slug, name, JSON.stringify(data), created).run();
+      if (keepLatest) await env.DB.prepare("DELETE FROM records WHERE site = ?1 AND coll = ?2 AND id < ?3")
+        .bind(slug, name, r.meta.last_row_id).run();
       return out(isPrivate ? { ok: true } : { ok: true, item: { id: r.meta.last_row_id, created, ...data } });
     }
   }
