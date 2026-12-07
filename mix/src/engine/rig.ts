@@ -127,6 +127,25 @@ export function uprightFullBody(lm: Lm[]) {
   return seen && y(L.nose) < sh && sh < hip && hip < an && an - sh > 1.5 * (hip - sh) * 0.8;
 }
 
+/**
+ * Hands must not touch the body in the photo: a flat cut-out can't tell the arm from
+ * the jacket behind it, and a raised arm then drags a strip of the body with it.
+ * Each wrist must be clearly out to the side of the hips (or raised above them).
+ */
+export function armsAwayFromBody(lm: Lm[]) {
+  const sw = Math.abs(lm[L.lSh].x - lm[L.rSh].x) || 1;
+  const hipL = lm[L.lHip], hipR = lm[L.rHip];
+  const hipY = (hipL.y + hipR.y) / 2, shY = (lm[L.lSh].y + lm[L.rSh].y) / 2;
+  const cx = (hipL.x + hipR.x) / 2;
+  const hipHalf = Math.abs(hipL.x - hipR.x) / 2;
+  const ok = (wr: Lm, el: Lm) => {
+    if (wr.y < shY + (hipY - shY) * 0.35) return true; // hand up high: away from the hips
+    const out = Math.min(Math.abs(wr.x - cx), Math.abs(el.x - cx) + sw * 0.1);
+    return out > Math.max(sw * 0.8, hipHalf + sw * 0.4);
+  };
+  return ok(lm[L.lWr], lm[L.lEl]) && ok(lm[L.rWr], lm[L.rEl]);
+}
+
 // ---- mesh ---------------------------------------------------------------
 
 export interface Mesh {

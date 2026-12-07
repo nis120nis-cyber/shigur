@@ -3,7 +3,7 @@
 
 import { analyzeClip, analyzePhoto, ClipFrame, prepare } from './pose';
 import { closeVideo, openVideo, seekTo } from '../videoload';
-import { boneMaps, buildMesh, Lm, lmTransform, pelvisOf, pose, skeleton, torsoLenOf, uncrossLegs, uprightFullBody } from './rig';
+import { armsAwayFromBody, boneMaps, buildMesh, Lm, lmTransform, pelvisOf, pose, skeleton, torsoLenOf, uncrossLegs, uprightFullBody } from './rig';
 import { dilate, pushPull } from './fill';
 import { Renderer } from './gl';
 import { audioContext, within } from './audio';
@@ -165,6 +165,7 @@ export async function makeVideo(motion: Blob, photo: Blob, s: MakeSettings, onPr
     throw e instanceof Error && /^[a-z_]+$/.test(e.message) ? e : new MakeError('photo_unreadable');
   });
   if (!uprightFullBody(ph.lm)) throw new MakeError('bad_pose_photo');
+  if (!armsAwayFromBody(ph.lm)) throw new MakeError('arms_photo');
   ph.lm = uncrossLegs(ph.lm);
   const rest = skeleton(ph.lm);
   const mesh = buildMesh(rest, ph.w, ph.h, (x, y) => ph.mask[Math.floor(y) * ph.w + Math.floor(x)] / 255);
@@ -209,6 +210,28 @@ export async function makeVideo(motion: Blob, photo: Blob, s: MakeSettings, onPr
     r.setImage('cutout', cutout(ph.bitmap, ph.mask, ph.w, ph.h) as unknown as TexImageSource);
     r.setMesh(mesh.uv, mesh.tris);
     const positions = new Float32Array((mesh.rest.length / 2) * 3);
+    // Triangles pulled far beyond their size in the photo are torn, not bent: leave them out
+    // instead of drawing long streaks.
+    const restLen = new Float32Array(mesh.tris.length);
+    for (let t = 0; t < mesh.tris.length; t += 3) for (let e = 0; e < 3; e++) {
+      const a = mesh.tris[t + e], b = mesh.tris[t + ((e + 1) % 3)];
+      restLen[t + e] = Math.hypot(mesh.rest[a * 2] - mesh.rest[b * 2], mesh.rest[a * 2 + 1] - mesh.rest[b * 2 + 1]);
+    }
+    const keep = new Uint32Array(mesh.tris.length);
+    const restTorso = torsoLenOf(ph.lm) || 1;
+    const cull = (scale: number) => {
+      let n = 0;
+      for (let t = 0; t < mesh.tris.length; t += 3) {
+        let ok = true;
+        for (let e = 0; e < 3 && ok; e++) {
+          const a = mesh.tris[t + e], b = mesh.tris[t + ((e + 1) % 3)];
+          const l = Math.hypot(positions[a * 3] - positions[b * 3], positions[a * 3 + 1] - positions[b * 3 + 1]);
+          if (l > restLen[t + e] * scale * 2.2 + 2) ok = false;
+        }
+        if (ok) { keep[n++] = mesh.tris[t]; keep[n++] = mesh.tris[t + 1]; keep[n++] = mesh.tris[t + 2]; }
+      }
+      r.setTris(keep.subarray(0, n));
+    };
 
     const frameAt = (t: number) => {
       let i = 0;
@@ -221,6 +244,7 @@ export async function makeVideo(motion: Blob, photo: Blob, s: MakeSettings, onPr
       const lm = lmTransform(lerpLm(lms[i], lms[Math.min(lms.length - 1, i + 1)], k), sc, tx, ty);
       const target = skeleton(lm, rest);
       pose(mesh, boneMaps(rest, target), target.z, positions);
+      cull(torsoLenOf(lm) / restTorso);
       if (masks) {
         r.setImage('base', video);
         r.setMask(masks[k < 0.5 ? i : Math.min(masks.length - 1, i + 1)], clip.maskW, clip.maskH);

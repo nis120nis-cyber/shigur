@@ -94,6 +94,14 @@ export class Renderer {
     this.nIdx = tris.length;
   }
 
+  /** Which triangles to draw this frame (same vertices). */
+  setTris(tris: Uint32Array) {
+    const gl = this.gl;
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.idxBuf);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, tris, gl.DYNAMIC_DRAW);
+    this.nIdx = tris.length;
+  }
+
   draw(positions: Float32Array) {
     const gl = this.gl, W = this.canvas.width, H = this.canvas.height;
     gl.viewport(0, 0, W, H);

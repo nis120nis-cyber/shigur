@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { boneMaps, buildMesh, fitAffine, limitSquash, pose, skeleton, uncrossLegs, uprightFullBody } from '../src/engine/rig.ts';
+import { boneMaps, buildMesh, fitAffine, limitSquash, pose, skeleton, uncrossLegs, uprightFullBody, armsAwayFromBody } from '../src/engine/rig.ts';
 import type { Aff, Lm } from '../src/engine/rig.ts';
 import { pushPull } from '../src/engine/fill.ts';
 
@@ -96,4 +96,19 @@ test('crossed legs in the photo are swapped back', () => {
   assert.equal(fixed[25].x, 114);
   assert.equal(fixed[26].x, 86);
   assert.equal(uncrossLegs(tpose())[27].x, 115);
+});
+
+test('armsAwayFromBody: T and A poses pass, arms hanging against the body do not', () => {
+  assert.equal(armsAwayFromBody(tpose()), true);
+  const a = tpose();
+  a[13] = { x: 138, y: 102, z: 0, v: 1 }; a[14] = { x: 62, y: 102, z: 0, v: 1 };
+  a[15] = { x: 150, y: 135, z: 0, v: 1 }; a[16] = { x: 50, y: 135, z: 0, v: 1 };
+  assert.equal(armsAwayFromBody(a), true);
+  const down = tpose();
+  down[13] = { x: 124, y: 105, z: 0, v: 1 }; down[14] = { x: 76, y: 105, z: 0, v: 1 };
+  down[15] = { x: 125, y: 140, z: 0, v: 1 }; down[16] = { x: 75, y: 140, z: 0, v: 1 };
+  assert.equal(armsAwayFromBody(down), false);
+  const oneUp = structuredClone(down);
+  oneUp[15] = { x: 150, y: 30, z: 0, v: 1 };
+  assert.equal(armsAwayFromBody(oneUp), false);
 });
