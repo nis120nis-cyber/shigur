@@ -6,7 +6,7 @@ import { errText, etaText, stageText } from '../copy';
 import type { Draft } from './Mix';
 import { retry } from '../jobs';
 import { unlockAudio } from '../engine/audio';
-import { saveFile } from '../save';
+import { saveFile, saveText } from '../save';
 
 export function Result(props: { id: string; onRemix: (d: Partial<Draft>) => void }) {
   const [job, setJob] = useState<Job | null | undefined>(undefined);
@@ -34,11 +34,18 @@ export function Result(props: { id: string; onRemix: (d: Partial<Draft>) => void
 
   const ext = (job.output?.type || '').includes('webm') ? 'webm' : 'mp4';
   const file = () => new File([job.output!], `mix-${job.id.slice(0, 8)}.${ext}`, { type: job.output!.type || 'video/mp4' });
+  const [saving, setSaving] = useState(false);
   async function save() {
+    if (saving) return;
     setNote(undefined);
-    const f = file();
-    const r = await saveFile(f.name, f);
-    if (r === 'failed') setNote('לא הצלחנו לשמור את הקובץ.');
+    setSaving(true);
+    try {
+      setNote(saveText[await saveFile(file())]);
+    } catch {
+      setNote(saveText.nowhere);
+    } finally {
+      setSaving(false);
+    }
   }
   const canShare = typeof navigator.canShare === 'function' && job.output && navigator.canShare({ files: [file()] });
 
@@ -89,8 +96,8 @@ export function Result(props: { id: string; onRemix: (d: Partial<Draft>) => void
       <div class="actions">
         {job.status === 'done' && job.output && (
           <>
-            <button class="btn" onClick={save}>
-              <Download size={18} aria-hidden="true" /> שמירה
+            <button class="btn" onClick={save} disabled={saving}>
+              <Download size={18} aria-hidden="true" /> {saving ? 'שומרים…' : 'שמירה'}
             </button>
             {canShare && (
               <button class="btn" onClick={() => navigator.share({ files: [file()] }).catch(() => {})}>
