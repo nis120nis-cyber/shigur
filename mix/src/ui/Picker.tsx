@@ -19,7 +19,7 @@ const text = {
     add: 'העלאת תמונה',
     hint: 'גוף שלם מכף רגל ועד ראש, פנים למצלמה, הידיים קצת רחוקות מהגוף (כמו האות A), רקע פשוט.',
     empty: 'עוד אין דמויות. מעלים תמונה שלכם, של חבר (ברשותו) או דמות שציירתם.',
-    accept: 'image/jpeg,image/png,image/webp',
+    accept: 'image/*',
   },
 };
 
@@ -43,10 +43,16 @@ export function Picker(props: { kind: AssetKind; selected?: string; onPick: (id:
     try {
       const meta = props.kind === 'clip' ? await readClip(file) : await readPhoto(file);
       const id = newId();
-      await putAsset({ id, kind: props.kind, blob: file, name: file.name, createdAt: Date.now(), ...meta });
+      try {
+        await putAsset({ id, kind: props.kind, blob: file, name: file.name, createdAt: Date.now(), ...meta });
+      } catch (e) {
+        console.warn('store failed', e);
+        throw new MediaError('store_failed');
+      }
       props.onPick(id);
     } catch (e) {
-      setError(errText(e instanceof MediaError ? e.message : 'unreadable'));
+      console.warn('add failed', e);
+      setError(errText(e instanceof MediaError ? e.message : props.kind === 'clip' ? 'clip_unreadable' : 'photo_unreadable'));
     } finally {
       setBusy(false);
       if (input.current) input.current.value = '';

@@ -104,12 +104,36 @@ function read(r: PoseLandmarkerResult, w: number, h: number, maskW: number, mask
 
 export interface PhotoInfo { bitmap: ImageBitmap; w: number; h: number; lm: Lm[]; mask: Uint8Array /* w*h */ }
 
+/** Decode a picked photo, whichever way this browser can. */
+async function decodeImage(blob: Blob): Promise<{ img: ImageBitmap | HTMLImageElement; width: number; height: number }> {
+  try {
+    const b = await createImageBitmap(blob);
+    return { img: b, width: b.width, height: b.height };
+  } catch {
+    const url = URL.createObjectURL(blob);
+    try {
+      const i = new Image();
+      i.src = url;
+      await i.decode();
+      return { img: i, width: i.naturalWidth, height: i.naturalHeight };
+    } finally {
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+  }
+}
+
 export async function analyzePhoto(blob: Blob, maxSide: number): Promise<PhotoInfo> {
-  const probe = await createImageBitmap(blob);
-  const k = Math.min(1, maxSide / Math.max(probe.width, probe.height));
-  const w = Math.round(probe.width * k), h = Math.round(probe.height * k);
-  probe.close();
-  const bitmap = await createImageBitmap(blob, { resizeWidth: w, resizeHeight: h, resizeQuality: 'high' });
+  const src = await decodeImage(blob);
+  const k = Math.min(1, maxSide / Math.max(src.width, src.height));
+  const w = Math.round(src.width * k), h = Math.round(src.height * k);
+  // Resized through a canvas: works the same on every browser, iPhone Safari included.
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const cx = c.getContext('2d')!;
+  cx.imageSmoothingQuality = 'high';
+  cx.drawImage(src.img, 0, 0, w, h);
+  if ('close' in src.img) src.img.close();
+  const bitmap = await createImageBitmap(c);
   const det = await getImage();
   const r = read(det.detect(bitmap), w, h, w, h);
   if (!r.lm || !r.mask) throw new Error('no_person_photo');

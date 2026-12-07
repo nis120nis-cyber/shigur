@@ -126,12 +126,14 @@ export async function makeVideo(motion: Blob, photo: Blob, s: MakeSettings, onPr
   onProgress(0, 'model', null);
   await prepare((f) => onProgress(f * 10, 'model', null));
   onProgress(10, 'photo', null);
-  const ph = await analyzePhoto(photo, 1024);
+  const ph = await analyzePhoto(photo, 1024).catch((e) => {
+    throw e instanceof Error && /^[a-z_]+$/.test(e.message) ? e : new MakeError('photo_unreadable');
+  });
   if (!uprightFullBody(ph.lm)) throw new MakeError('bad_pose_photo');
   ph.lm = uncrossLegs(ph.lm);
   const rest = skeleton(ph.lm);
   const mesh = buildMesh(rest, ph.w, ph.h, (x, y) => ph.mask[Math.floor(y) * ph.w + Math.floor(x)] / 255);
-  const video = await openVideo(motion, () => new MakeError('unreadable'));
+  const video = await openVideo(motion, () => new MakeError('clip_unreadable_job'));
   const dur = video.duration;
   onProgress(13, 'clip', null);
   try {

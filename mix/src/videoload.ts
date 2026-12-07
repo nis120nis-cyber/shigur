@@ -47,7 +47,9 @@ export async function openVideo(src: Blob | string, onError: () => Error): Promi
         v.pause();
       }
     }
-    if (v.readyState < 2 || !v.videoWidth) throw onError();
+    // Enough to go on: its size and length are known. A frame that is not decoded yet
+    // comes with the first seek or play later.
+    if (!v.videoWidth || !isFinite(v.duration)) throw onError();
     return v;
   } catch (e) {
     closeVideo(v);
