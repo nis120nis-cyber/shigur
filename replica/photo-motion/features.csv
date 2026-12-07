@@ -1,0 +1,44 @@
+feature,area,priority,original,clone,notes
+Sign in (Google / Apple / email),account,must,yes,no,S01
+Mix: motion clip + character photo -> video,create,must,yes,no,S09 core loop; via third-party model API
+Pick motion from template library,create,must,yes,no,S10; our own templates
+Upload own motion clip (with trim),create,must,yes,no,S10
+Upload character photo with full-body check,create,must,yes,no,S11
+Background: from video or custom,create,should,yes,no,S09
+Keep original audio / lip sync toggle,create,should,yes,no,S09
+Model picker,create,could,yes,no,S09 only if provider has several
+Credits balance and cost per generation,billing,must,yes,no,80 ⚡ / Generate 2 ⚡
+Free daily quota (5 a day),billing,must,yes,no,listing
+Watermark on free; Fast mode / remove watermark on paid,billing,must,yes,no,S09 S13
+Generation queue with progress and failures,create,must,yes,no,S15; refund credits on failure
+Library of my generations; save / download,create,must,yes,no,S15
+Share link / share sheet,social,must,yes,no,S05
+Post video public or private,social,must,yes,no,S19 lock icons
+Feed Explore (masonry grid),social,must,yes,no,S02
+Full-screen vertical player with swipe,social,must,yes,no,S05
+Remix from a video (pre-fills motion),social,must,yes,no,S05 -> S09
+Remix count and remix chain,social,should,yes,no,S05 S19
+Likes,social,should,yes,no,S05
+Comments,social,should,yes,no,S06
+Follow users and Follow feed,social,should,yes,no,S02
+Category browse,social,should,yes,no,S03
+Search,social,should,yes,no,S04
+Profile with stats and Video / Character tabs,social,must,yes,no,S19
+Characters library and saved characters,create,should,yes,no,S07
+Multi: several people swapped in one clip,create,should,yes,no,S12 person detection
+Mic: photo talks / sings with lip sync (text record or music),create,should,yes,no,S13 needs TTS + lip-sync model
+Rap: AI lyrics + performance,create,could,yes,no,S14
+Look Lab photo transformations,create,could,yes,no,S17 image model
+Notifications,social,should,yes,no,S21
+Paywall: subscription and credit packs,billing,must,yes,no,S20 Stripe on web
+Leaderboard / challenges tab,social,could,guess,no,S18 not in screenshots
+Settings and delete account,account,should,yes,no,S22
+Content moderation and report button,safety,must,guess,no,uploads of real people
+Consent rule for real people's photos,safety,must,guess,no,terms + upload checkbox
+Hebrew / RTL,account,should,no,no,our addition
+Live: real-time webcam character swap,create,could,yes,no,S16 needs real-time model
+Its video-3D model,model,skip,yes,no,proprietary; we use a provider API
+Its templates and characters (incl. famous IP),content,skip,yes,no,make our own
+Its users and feed content,content,skip,yes,no,network
+Streaming to Twitch / YouTube / OBS,create,skip,yes,no,depends on Live
+Its name logo palette and copy,brand,skip,yes,no,replica-brand
