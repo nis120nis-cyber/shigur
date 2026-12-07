@@ -1,21 +1,11 @@
 // Read a picked file: check it, make a thumbnail, measure a clip.
+import { closeVideo, openVideo, seekTo } from './videoload';
 
-export const MAX_BYTES = 50 * 1024 * 1024;
+export const MAX_BYTES = 200 * 1024 * 1024;
 export const MAX_CLIP_S = 30;
 
 export class MediaError extends Error {}
 
-function loadVideo(url: string): Promise<HTMLVideoElement> {
-  return new Promise((ok, no) => {
-    const v = document.createElement('video');
-    v.muted = true;
-    v.playsInline = true;
-    v.preload = 'auto';
-    v.onloadeddata = () => ok(v);
-    v.onerror = () => no(new MediaError('unreadable'));
-    v.src = url;
-  });
-}
 function loadImage(url: string): Promise<HTMLImageElement> {
   return new Promise((ok, no) => {
     const i = new Image();
@@ -34,20 +24,16 @@ function snap(src: CanvasImageSource, w: number, h: number): Promise<Blob> {
 }
 
 export async function readClip(file: File) {
-  if (!/^video\/(mp4|quicktime|webm)$/.test(file.type)) throw new MediaError('type');
+  if (file.type && !/^video\/(mp4|quicktime|webm|x-m4v)$/.test(file.type)) throw new MediaError('type');
   if (file.size > MAX_BYTES) throw new MediaError('size');
-  const url = URL.createObjectURL(file);
+  const v = await openVideo(file, () => new MediaError('unreadable'));
   try {
-    const v = await loadVideo(url);
     const durationS = v.duration;
     if (!isFinite(durationS) || durationS > MAX_CLIP_S + 0.5) throw new MediaError('long');
-    await new Promise<void>((ok) => {
-      v.onseeked = () => ok();
-      v.currentTime = Math.min(0.5, durationS / 2);
-    });
+    await seekTo(v, Math.min(0.5, durationS / 2), 3000);
     return { durationS, thumb: await snap(v, v.videoWidth, v.videoHeight) };
   } finally {
-    URL.revokeObjectURL(url);
+    closeVideo(v);
   }
 }
 

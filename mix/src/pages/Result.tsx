@@ -2,8 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { ArrowRight, Download, RotateCcw, Share2, Trash2, Wand2 } from 'lucide-preact';
 import { Job, deleteJob, getJob, onChange } from '../db';
 import { useBlobUrl, BlobImg } from '../ui/BlobImg';
-import { Progress } from './Library';
-import { errText } from '../copy';
+import { errText, etaText, stageText } from '../copy';
 import type { Draft } from './Mix';
 import { retry } from '../jobs';
 import { saveFile } from '../save';
@@ -63,11 +62,16 @@ export function Result(props: { id: string; onRemix: (d: Partial<Draft>) => void
                 <p role="alert">{errText(job.error)}</p>
               ) : (
                 <>
-                  <div class="bar-track" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={job.progress ?? undefined}>
-                    <div class="bar-fill" style={{ width: `${Math.max(4, job.progress ?? 4)}%` }} />
+                  <p class="pct" aria-hidden="true">
+                    {job.progress ?? 0}
+                    <small>%</small>
+                  </p>
+                  <div class="bar-track" role="progressbar" aria-label="התקדמות" aria-valuemin={0} aria-valuemax={100} aria-valuenow={job.progress ?? 0}>
+                    <div class="bar-fill" style={{ width: `${Math.max(2, job.progress ?? 0)}%` }} />
                   </div>
-                  <Progress job={job} />
-                  <p class="muted small">הסרטון נוצר כאן במכשיר. בערך פעמיים מאורך הסרטון. משאירים את המסך פתוח.</p>
+                  <p class="stage-line">{job.status === 'queued' ? 'ממתין בתור' : stageText[job.stage ?? ''] ?? 'מתחילים'}</p>
+                  {job.status === 'processing' && <p class="eta">{etaText(job.etaS)}</p>}
+                  <p class="muted small">הסרטון נוצר כאן במכשיר. משאירים את המסך פתוח ולא עוברים לאפליקציה אחרת.</p>
                 </>
               )}
             </div>

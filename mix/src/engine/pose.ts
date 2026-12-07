@@ -1,6 +1,7 @@
 // MediaPipe pose + person mask, for the photo and for every sampled frame of the clip.
 import { FilesetResolver, PoseLandmarker, PoseLandmarkerResult } from '@mediapipe/tasks-vision';
 import type { Lm } from './rig';
+import { seekTo } from '../videoload';
 
 const BASE = new URL('mediapipe/', document.baseURI).href;
 let imageLm: Promise<PoseLandmarker> | null = null;
@@ -8,13 +9,43 @@ let videoLm: Promise<PoseLandmarker> | null = null;
 
 // The model as a file, or (where .task files can't be served) as base64 text.
 let model: Promise<Uint8Array> | null = null;
+let modelProgress: ((f: number) => void) | null = null;
+
+/** Read a response, telling how far along it is (0..1). */
+async function readAll(r: Response, onP: (f: number) => void): Promise<Uint8Array> {
+  const total = Number(r.headers.get('content-length')) || 0;
+  if (!r.body || !total) return new Uint8Array(await r.arrayBuffer());
+  const out = new Uint8Array(total);
+  const rd = r.body.getReader();
+  let got = 0;
+  for (;;) {
+    const { done, value } = await rd.read();
+    if (done) break;
+    if (got + value.length > out.length) return concatRest(out.subarray(0, got), value, rd);
+    out.set(value, got);
+    got += value.length;
+    onP(got / total);
+  }
+  return out.subarray(0, got);
+}
+async function concatRest(head: Uint8Array, value: Uint8Array, rd: ReadableStreamDefaultReader<Uint8Array>) {
+  const parts = [head, value];
+  for (;;) {
+    const { done, value: v } = await rd.read();
+    if (done) break;
+    parts.push(v);
+  }
+  return new Uint8Array(await new Blob(parts as BlobPart[]).arrayBuffer());
+}
+
 function loadModel() {
   return (model ??= (async () => {
+    const tell = (f: number) => modelProgress?.(f);
     const r = await fetch(BASE + 'pose_landmarker_full.task').catch(() => null);
-    if (r?.ok) return new Uint8Array(await r.arrayBuffer());
+    if (r?.ok && !(r.headers.get('content-type') || '').includes('html')) return readAll(r, tell);
     const t = await fetch(BASE + 'pose_landmarker_full.task.b64.txt');
     if (!t.ok) throw new Error('model');
-    const bin = atob((await t.text()).trim());
+    const bin = atob(new TextDecoder().decode(await readAll(t, tell)).trim());
     const out = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
     return out;
@@ -40,6 +71,18 @@ async function create(mode: 'IMAGE' | 'VIDEO') {
 }
 const getImage = () => (imageLm ??= create('IMAGE'));
 const getVideo = () => (videoLm ??= create('VIDEO'));
+const forget = (e: unknown) => { model = imageLm = videoLm = null; throw e; };
+
+/** Load the model (downloaded once per visit) and both detectors. */
+export async function prepare(onP: (f: number) => void) {
+  modelProgress = onP;
+  try {
+    await Promise.all([getImage(), getVideo()]).catch(forget);
+    onP(1);
+  } finally {
+    modelProgress = null;
+  }
+}
 
 function read(r: PoseLandmarkerResult, w: number, h: number, maskW: number, maskH: number) {
   const lms = r.landmarks[0];
@@ -79,7 +122,7 @@ export interface ClipInfo { w: number; h: number; duration: number; frames: Clip
 export async function analyzeClip(
   video: HTMLVideoElement,
   opts: { fps: number; maskSide: number; keepPixels: boolean },
-  onProgress: (p: number) => void,
+  onProgress: (p: number, etaS: number | null) => void,
 ): Promise<ClipInfo> {
   const det = await getVideo();
   const w = video.videoWidth, h = video.videoHeight, duration = video.duration;
@@ -91,12 +134,10 @@ export async function analyzeClip(
   const frames: ClipFrame[] = [];
   const n = Math.max(1, Math.floor(duration * opts.fps));
   let ts = performance.now();
+  const start = performance.now();
   for (let i = 0; i <= n; i++) {
     const t = Math.min(duration - 0.001, i / opts.fps);
-    await new Promise<void>((ok) => {
-      video.onseeked = () => ok();
-      video.currentTime = t;
-    });
+    await seekTo(video, t, 3000);
     ts = Math.max(ts + 1, performance.now());
     const r = read(det.detectForVideo(video, ts), w, h, maskW, maskH);
     let px: Uint8ClampedArray | null = null;
@@ -105,7 +146,8 @@ export async function analyzeClip(
       px = sctx.getImageData(0, 0, maskW, maskH).data;
     }
     frames.push({ t, lm: r.lm, mask: r.mask, px });
-    onProgress((i + 1) / (n + 1));
+    const per = (performance.now() - start) / (i + 1) / 1000;
+    onProgress((i + 1) / (n + 1), i >= 2 ? per * (n - i) : null);
   }
   return { w, h, duration, frames, maskW, maskH };
 }

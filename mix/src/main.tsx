@@ -7,6 +7,7 @@ import '@fontsource/rubik/700.css';
 import './tokens.css';
 import './styles.css';
 import { resumeJobs } from './jobs';
+import { prepare } from './engine/pose';
 import { Draft, Mix } from './pages/Mix';
 import { Library } from './pages/Library';
 import { Result } from './pages/Result';
@@ -29,6 +30,8 @@ function App() {
   const [draft, setDraft] = useState<Draft>({ background: 'video', keepAudio: true, hd: false });
   useEffect(() => {
     resumeJobs();
+    // Start loading the pose model now, so it is ready by the time the user taps Create.
+    setTimeout(() => prepare(() => {}).catch(() => {}), 1500);
   }, []);
 
   const m = hash.match(/^#v-([\w-]+)$/);

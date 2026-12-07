@@ -12,7 +12,7 @@ const text = {
     add: 'העלאת סרטון',
     hint: 'אדם אחד שרואים אותו מכף רגל ועד ראש, עד 30 שניות.',
     empty: 'עוד אין סרטונים. מעלים ריקוד, תנועה או כל קטע שבו מישהו זז.',
-    accept: 'video/mp4,video/quicktime,video/webm',
+    accept: 'video/*',
   },
   photo: {
     title: 'הדמות',

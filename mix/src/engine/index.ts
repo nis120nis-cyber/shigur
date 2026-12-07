@@ -1,28 +1,21 @@
 // Make a video: the person in the photo does the moves from the clip.
 // Everything runs in the browser.
 
-import { analyzeClip, analyzePhoto, ClipFrame } from './pose';
+import { analyzeClip, analyzePhoto, ClipFrame, prepare } from './pose';
+import { closeVideo, openVideo, seekTo } from '../videoload';
 import { boneMaps, buildMesh, Lm, lmTransform, pelvisOf, pose, skeleton, torsoLenOf, uncrossLegs, uprightFullBody } from './rig';
 import { dilate, pushPull } from './fill';
 import { Renderer } from './gl';
 
 export interface MakeSettings { background: 'video' | 'photo'; keepAudio: boolean; hd: boolean }
 export class MakeError extends Error {}
+export type Stage = 'model' | 'photo' | 'clip' | 'record';
+export type OnProgress = (p: number, stage: Stage, etaS: number | null) => void;
 
-const SAMPLE_FPS = 15;
 const MASK_SIDE = 256;
-
-function loadVideo(blob: Blob): Promise<HTMLVideoElement> {
-  return new Promise((ok, no) => {
-    const v = document.createElement('video');
-    v.playsInline = true;
-    v.muted = true;
-    v.preload = 'auto';
-    v.onloadeddata = () => ok(v);
-    v.onerror = () => no(new MakeError('unreadable'));
-    v.src = URL.createObjectURL(blob);
-  });
-}
+// Fewer samples on phones and for long clips: in between, the moves are interpolated.
+const phone = () => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+const sampleFps = (duration: number) => Math.min(phone() ? 10 : 15, Math.max(6, 200 / duration));
 
 /** Fill frames with no detection from their neighbours, then smooth (1-2-1). */
 function cleanLandmarks(frames: ClipFrame[]): Lm[][] {
@@ -121,20 +114,23 @@ function pickMime() {
   return opts.find((m) => typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported(m)) || '';
 }
 
-export async function makeVideo(motion: Blob, photo: Blob, s: MakeSettings, onProgress: (p: number) => void): Promise<Blob> {
+export async function makeVideo(motion: Blob, photo: Blob, s: MakeSettings, onProgress: OnProgress): Promise<Blob> {
   if (typeof MediaRecorder === 'undefined') throw new MakeError('no_recorder');
   const maxSide = s.hd ? 720 : 480;
-  onProgress(1);
+  onProgress(0, 'model', null);
+  await prepare((f) => onProgress(f * 10, 'model', null));
+  onProgress(10, 'photo', null);
   const ph = await analyzePhoto(photo, 1024);
   if (!uprightFullBody(ph.lm)) throw new MakeError('bad_pose_photo');
   ph.lm = uncrossLegs(ph.lm);
   const rest = skeleton(ph.lm);
   const mesh = buildMesh(rest, ph.w, ph.h, (x, y) => ph.mask[Math.floor(y) * ph.w + Math.floor(x)] / 255);
-  onProgress(4);
-
-  const video = await loadVideo(motion);
+  const video = await openVideo(motion, () => new MakeError('unreadable'));
+  const dur = video.duration;
+  onProgress(13, 'clip', null);
   try {
-    const clip = await analyzeClip(video, { fps: SAMPLE_FPS, maskSide: MASK_SIDE, keepPixels: s.background === 'video' }, (p) => onProgress(4 + p * 56));
+    const clip = await analyzeClip(video, { fps: sampleFps(dur), maskSide: MASK_SIDE, keepPixels: s.background === 'video' },
+      (p, eta) => onProgress(13 + p * 47, 'clip', eta == null ? null : eta + dur + 2));
     const lms = cleanLandmarks(clip.frames);
     const times = clip.frames.map((f) => f.t);
 
@@ -205,9 +201,9 @@ export async function makeVideo(motion: Blob, photo: Blob, s: MakeSettings, onPr
     rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
     const stopped = new Promise<void>((ok) => (rec.onstop = () => ok()));
 
-    video.currentTime = 0;
-    await new Promise((ok) => (video.onseeked = ok));
+    await seekTo(video, 0, 4000);
     drawAt(0);
+    onProgress(60, 'record', dur + 1);
     rec.start(250);
     try {
       await video.play();
@@ -224,7 +220,7 @@ export async function makeVideo(motion: Blob, photo: Blob, s: MakeSettings, onPr
         if (done) return;
         if (video.ended) return finish();
         const t = video.currentTime;
-        if (t !== lastT) { drawAt(t); lastT = t; lastAt = performance.now(); onProgress(60 + (t / clip.duration) * 39); }
+        if (t !== lastT) { drawAt(t); lastT = t; lastAt = performance.now(); onProgress(60 + (t / clip.duration) * 39, 'record', Math.max(0, clip.duration - t) + 1); }
         if ('requestVideoFrameCallback' in video) (video as any).requestVideoFrameCallback(tick);
         else requestAnimationFrame(tick);
       };
@@ -237,11 +233,10 @@ export async function makeVideo(motion: Blob, photo: Blob, s: MakeSettings, onPr
     await stopped;
     audio?.close();
     stream.getTracks().forEach((t) => t.stop());
-    onProgress(100);
+    onProgress(100, 'record', 0);
     return new Blob(chunks, { type: (mime || 'video/webm').split(';')[0] });
   } finally {
-    video.pause();
-    URL.revokeObjectURL(video.src);
+    closeVideo(video);
     ph.bitmap.close();
   }
 }

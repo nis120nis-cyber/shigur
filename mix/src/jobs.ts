@@ -6,12 +6,18 @@ import { MakeError, makeVideo } from './engine';
 const queue: string[] = [];
 let busy = false;
 
-async function update(id: string, patch: Partial<Job>) {
-  const j = await getJob(id);
-  if (!j) return null; // deleted meanwhile
-  const next = { ...j, ...patch };
-  await putJob(next);
-  return next;
+// One write at a time, so a late progress write can't undo 'done'.
+let writes: Promise<unknown> = Promise.resolve();
+function update(id: string, patch: Partial<Job>) {
+  const w = writes.then(async () => {
+    const j = await getJob(id);
+    if (!j) return null; // deleted meanwhile
+    const next = { ...j, ...patch };
+    await putJob(next);
+    return next;
+  });
+  writes = w.catch(() => {});
+  return w;
 }
 
 export async function createJob(motionId: string, characterId: string, settings: MixSettings) {
@@ -44,16 +50,19 @@ async function run(id: string) {
   try {
     const [motion, character] = await Promise.all([getAsset(job.motionId), getAsset(job.characterId)]);
     if (!motion || !character) throw new MakeError('missing');
-    await update(id, { status: 'processing', progress: 0, error: undefined });
-    let shown = 0;
-    const output = await makeVideo(motion.blob, character.blob, job.settings, (p) => {
-      const r = Math.floor(p);
-      if (r !== shown) { shown = r; void update(id, { progress: r }); }
+    await update(id, { status: 'processing', progress: 0, stage: 'model', etaS: null, error: undefined });
+    let shown = -1, shownStage = '', at = 0;
+    const output = await makeVideo(motion.blob, character.blob, job.settings, (p, stage, eta) => {
+      const r = Math.floor(p), now = performance.now();
+      // At most about once a second, unless the percent or the stage changed.
+      if (r === shown && stage === shownStage && now - at < 1000) return;
+      shown = r; shownStage = stage; at = now;
+      void update(id, { progress: r, stage, etaS: eta == null ? null : Math.round(eta) });
     });
-    await update(id, { status: 'done', progress: 100, output });
+    await update(id, { status: 'done', progress: 100, stage: undefined, etaS: undefined, output });
   } catch (e) {
     console.warn('make failed', e);
-    await update(id, { status: 'failed', error: e instanceof MakeError || (e instanceof Error && /^[a-z_]+$/.test(e.message)) ? e.message : 'unknown' });
+    await update(id, { status: 'failed', stage: undefined, etaS: undefined, error: e instanceof MakeError || (e instanceof Error && /^[a-z_]+$/.test(e.message)) ? e.message : 'unknown' });
   }
 }
 

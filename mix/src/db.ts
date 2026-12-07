@@ -22,6 +22,9 @@ export interface Job {
   createdAt: number;
   status: JobStatus;
   progress: number | null;
+  /** What it is doing now, and about how many seconds are left. */
+  stage?: string;
+  etaS?: number | null;
   error?: string;
   motionId: string;
   characterId: string;

@@ -21,3 +21,19 @@ export const statusText = {
   done: 'מוכן',
   failed: 'נכשל',
 } as const;
+
+export const stageText: Record<string, string> = {
+  model: 'טוענים את המנוע (רק בפעם הראשונה לוקח זמן)',
+  photo: 'מזהים את הדמות בתמונה',
+  clip: 'לומדים את התנועות מהסרטון',
+  record: 'מקליטים את הסרטון',
+};
+
+/** "about 40 seconds left", "about 2 minutes left". */
+export function etaText(s: number | null | undefined) {
+  if (s == null) return 'מחשבים כמה זמן נשאר…';
+  if (s <= 5) return 'עוד רגע…';
+  if (s < 60) return `נשארו בערך ${Math.ceil(s / 5) * 5} שניות`;
+  const m = Math.round(s / 60);
+  return m === 1 ? 'נשארה בערך דקה' : `נשארו בערך ${m} דקות`;
+}

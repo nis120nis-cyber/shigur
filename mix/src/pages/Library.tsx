@@ -27,7 +27,7 @@ export function Progress(props: { job: Job }) {
   return (
     <span class="badge">
       {statusText[job.status]}
-      {job.status === 'processing' && p > 0 ? ` ${p}%` : '…'}
+      {job.status === 'processing' ? ` ${p}%` : '…'}
     </span>
   );
 }
