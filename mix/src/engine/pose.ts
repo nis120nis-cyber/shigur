@@ -131,23 +131,65 @@ export async function analyzeClip(
   const small = document.createElement('canvas');
   small.width = maskW; small.height = maskH;
   const sctx = small.getContext('2d', { willReadFrequently: true })!;
+  // The detector gets a small copy of the frame: a 4K phone video is far too big to send each time.
+  const dk = Math.min(1, 512 / Math.max(w, h));
+  const dc = document.createElement('canvas');
+  dc.width = Math.max(8, Math.round(w * dk)); dc.height = Math.max(8, Math.round(h * dk));
+  const dctx = dc.getContext('2d')!;
   const frames: ClipFrame[] = [];
-  const n = Math.max(1, Math.floor(duration * opts.fps));
   let ts = performance.now();
-  const start = performance.now();
-  for (let i = 0; i <= n; i++) {
-    const t = Math.min(duration - 0.001, i / opts.fps);
-    await seekTo(video, t, 3000);
+
+  const sample = (t: number) => {
+    dctx.drawImage(video, 0, 0, dc.width, dc.height);
     ts = Math.max(ts + 1, performance.now());
-    const r = read(det.detectForVideo(video, ts), w, h, maskW, maskH);
+    const r = read(det.detectForVideo(dc, ts), w, h, maskW, maskH);
     let px: Uint8ClampedArray | null = null;
     if (opts.keepPixels) {
       sctx.drawImage(video, 0, 0, maskW, maskH);
       px = sctx.getImageData(0, 0, maskW, maskH).data;
     }
     frames.push({ t, lm: r.lm, mask: r.mask, px });
-    const per = (performance.now() - start) / (i + 1) / 1000;
-    onProgress((i + 1) / (n + 1), i >= 2 ? per * (n - i) : null);
-  }
+  };
+
+  // Play the clip (no seeking: phones are slow at it) and read frames as they come.
+  // When reading a frame takes longer than the gap between samples, play slower.
+  await seekTo(video, 0, 4000);
+  video.muted = true;
+  let rate = 1;
+  video.playbackRate = rate;
+  await new Promise<void>((ok, no) => {
+    let done = false, lastT = -1, lastSample = -Infinity, movedAt = performance.now();
+    const finish = (e?: Error) => {
+      if (done) return;
+      done = true;
+      clearInterval(watch);
+      video.pause();
+      video.playbackRate = 1;
+      e ? no(e) : ok();
+    };
+    // Nothing moved for 15 s (screen locked, app in the background): stop with a clear message.
+    const watch = setInterval(() => performance.now() - movedAt > 15000 && finish(new Error('stalled')), 1000);
+    const tick = () => {
+      if (done) return;
+      const t = video.currentTime;
+      if (t !== lastT) {
+        lastT = t;
+        movedAt = performance.now();
+        if (t - lastSample >= 1 / opts.fps - 0.005) {
+          const t0 = performance.now();
+          sample(t);
+          lastSample = t;
+          const cost = (performance.now() - t0) / 1000;
+          const want = Math.min(1, Math.max(0.25, 1 / (opts.fps * cost * 1.3)));
+          if (want < rate * 0.8 || want > rate * 1.25) video.playbackRate = rate = Math.max(0.25, Math.round(want * 4) / 4);
+        }
+        onProgress(Math.min(1, t / duration), (duration - t) / rate);
+      }
+      if (video.ended || t >= duration - 0.01) return finish();
+      requestAnimationFrame(tick);
+    };
+    video.onended = () => finish();
+    video.play().then(() => requestAnimationFrame(tick), () => finish(new Error('stalled')));
+  });
   return { w, h, duration, frames, maskW, maskH };
 }

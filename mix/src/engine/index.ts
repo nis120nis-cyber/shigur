@@ -13,9 +13,9 @@ export type Stage = 'model' | 'photo' | 'clip' | 'record';
 export type OnProgress = (p: number, stage: Stage, etaS: number | null) => void;
 
 const MASK_SIDE = 256;
-// Fewer samples on phones and for long clips: in between, the moves are interpolated.
+// Fewer samples on phones: in between, the moves are interpolated.
 const phone = () => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
-const sampleFps = (duration: number) => Math.min(phone() ? 10 : 15, Math.max(6, 200 / duration));
+const sampleFps = () => (phone() ? 12 : 15);
 
 /** Fill frames with no detection from their neighbours, then smooth (1-2-1). */
 function cleanLandmarks(frames: ClipFrame[]): Lm[][] {
@@ -129,7 +129,7 @@ export async function makeVideo(motion: Blob, photo: Blob, s: MakeSettings, onPr
   const dur = video.duration;
   onProgress(13, 'clip', null);
   try {
-    const clip = await analyzeClip(video, { fps: sampleFps(dur), maskSide: MASK_SIDE, keepPixels: s.background === 'video' },
+    const clip = await analyzeClip(video, { fps: sampleFps(), maskSide: MASK_SIDE, keepPixels: s.background === 'video' },
       (p, eta) => onProgress(13 + p * 47, 'clip', eta == null ? null : eta + dur + 2));
     const lms = cleanLandmarks(clip.frames);
     const times = clip.frames.map((f) => f.t);
