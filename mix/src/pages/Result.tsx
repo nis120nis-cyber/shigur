@@ -5,6 +5,7 @@ import { useBlobUrl, BlobImg } from '../ui/BlobImg';
 import { errText, etaText, stageText } from '../copy';
 import type { Draft } from './Mix';
 import { retry } from '../jobs';
+import { unlockAudio } from '../engine/audio';
 import { saveFile } from '../save';
 
 export function Result(props: { id: string; onRemix: (d: Partial<Draft>) => void }) {
@@ -99,7 +100,7 @@ export function Result(props: { id: string; onRemix: (d: Partial<Draft>) => void
           </>
         )}
         {job.status === 'failed' && (
-          <button class="btn" onClick={() => retry(job.id)}>
+          <button class="btn" onClick={() => { unlockAudio(); retry(job.id); }}>
             <RotateCcw size={18} aria-hidden="true" /> לנסות שוב
           </button>
         )}

@@ -6,10 +6,11 @@ import { closeVideo, openVideo, seekTo } from '../videoload';
 import { boneMaps, buildMesh, Lm, lmTransform, pelvisOf, pose, skeleton, torsoLenOf, uncrossLegs, uprightFullBody } from './rig';
 import { dilate, pushPull } from './fill';
 import { Renderer } from './gl';
+import { audioContext, within } from './audio';
 
 export interface MakeSettings { background: 'video' | 'photo'; keepAudio: boolean; hd: boolean }
 export class MakeError extends Error {}
-export type Stage = 'model' | 'photo' | 'clip' | 'record';
+export type Stage = 'model' | 'photo' | 'clip' | 'build' | 'record';
 export type OnProgress = (p: number, stage: Stage, etaS: number | null) => void;
 
 const MASK_SIDE = 256;
@@ -130,13 +131,18 @@ export async function makeVideo(motion: Blob, photo: Blob, s: MakeSettings, onPr
   onProgress(13, 'clip', null);
   try {
     const clip = await analyzeClip(video, { fps: sampleFps(), maskSide: MASK_SIDE, keepPixels: s.background === 'video' },
-      (p, eta) => onProgress(13 + p * 47, 'clip', eta == null ? null : eta + dur + 2));
+      (p, eta) => onProgress(13 + p * 45, 'clip', eta == null ? null : eta + dur + 2));
+    onProgress(60, 'build', null);
+    await new Promise((x) => setTimeout(x, 0));
     const lms = cleanLandmarks(clip.frames);
     const times = clip.frames.map((f) => f.t);
 
     // Output frame and how clip landmarks map into it.
     let outW: number, outH: number, sc: number, tx: number, ty: number;
-    const r = new Renderer(document.createElement('canvas'));
+    const canvas = document.createElement('canvas');
+    canvas.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none;z-index:-1';
+    document.body.appendChild(canvas);
+    const r = new Renderer(canvas);
     let masks: Uint8Array[] | undefined;
     if (s.background === 'video') {
       const k = Math.min(1, maxSide / Math.max(clip.w, clip.h));
@@ -180,19 +186,21 @@ export async function makeVideo(motion: Blob, photo: Blob, s: MakeSettings, onPr
       r.draw(positions);
     };
 
-    // Record in real time while the clip plays (keeps the sound in sync).
+    // Record in real time while the clip plays. The clip itself stays muted; its sound is
+    // decoded from the file and played into the recording, started with the video.
     const stream = r.canvas.captureStream(30);
-    let audio: AudioContext | null = null;
+    let sound: { ctx: AudioContext; buf: AudioBuffer; dest: MediaStreamAudioDestinationNode; src?: AudioBufferSourceNode } | null = null;
     if (s.keepAudio) {
       try {
-        audio = new AudioContext();
-        const dest = audio.createMediaStreamDestination();
-        audio.createMediaElementSource(video).connect(dest);
-        await audio.resume().catch(() => {});
-        dest.stream.getAudioTracks().forEach((t) => stream.addTrack(t));
-        video.muted = false;
+        const ctx = await audioContext();
+        const buf = ctx && (await within(motion.arrayBuffer().then((b) => ctx.decodeAudioData(b)), 10000));
+        if (ctx && buf) {
+          const dest = ctx.createMediaStreamDestination();
+          dest.stream.getAudioTracks().forEach((t) => stream.addTrack(t));
+          sound = { ctx, buf, dest };
+        }
       } catch {
-        audio = null;
+        sound = null; // a clip with no sound, or a browser that can't decode it
       }
     }
     const mime = pickMime();
@@ -203,13 +211,16 @@ export async function makeVideo(motion: Blob, photo: Blob, s: MakeSettings, onPr
 
     await seekTo(video, 0, 4000);
     drawAt(0);
-    onProgress(60, 'record', dur + 1);
+    onProgress(62, 'record', dur + 1);
     rec.start(250);
-    try {
-      await video.play();
-    } catch {
-      video.muted = true;
-      await video.play();
+    video.muted = true;
+    const played = await within(video.play().then(() => true, () => false), 5000);
+    if (!played) throw new MakeError('stalled');
+    if (sound) {
+      sound.src = sound.ctx.createBufferSource();
+      sound.src.buffer = sound.buf;
+      sound.src.connect(sound.dest);
+      sound.src.start(0, video.currentTime);
     }
     await new Promise<void>((ok, no) => {
       let lastT = -1, lastAt = performance.now(), done = false;
@@ -220,9 +231,8 @@ export async function makeVideo(motion: Blob, photo: Blob, s: MakeSettings, onPr
         if (done) return;
         if (video.ended) return finish();
         const t = video.currentTime;
-        if (t !== lastT) { drawAt(t); lastT = t; lastAt = performance.now(); onProgress(60 + (t / clip.duration) * 39, 'record', Math.max(0, clip.duration - t) + 1); }
-        if ('requestVideoFrameCallback' in video) (video as any).requestVideoFrameCallback(tick);
-        else requestAnimationFrame(tick);
+        if (t !== lastT) { drawAt(t); lastT = t; lastAt = performance.now(); onProgress(62 + (t / clip.duration) * 37, 'record', Math.max(0, clip.duration - t) + 1); }
+        requestAnimationFrame(tick);
       };
       video.onended = () => finish();
       tick();
@@ -230,12 +240,13 @@ export async function makeVideo(motion: Blob, photo: Blob, s: MakeSettings, onPr
     drawAt(clip.duration);
     await new Promise((x) => setTimeout(x, 300));
     rec.stop();
-    await stopped;
-    audio?.close();
+    await within(stopped, 5000);
+    try { sound?.src?.stop(); sound?.src?.disconnect(); } catch { /* already stopped */ }
     stream.getTracks().forEach((t) => t.stop());
     onProgress(100, 'record', 0);
     return new Blob(chunks, { type: (mime || 'video/webm').split(';')[0] });
   } finally {
+    document.querySelectorAll('body > canvas').forEach((c) => c.remove());
     closeVideo(video);
     ph.bitmap.close();
   }

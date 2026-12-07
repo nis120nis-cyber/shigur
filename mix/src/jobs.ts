@@ -51,14 +51,21 @@ async function run(id: string) {
     const [motion, character] = await Promise.all([getAsset(job.motionId), getAsset(job.characterId)]);
     if (!motion || !character) throw new MakeError('missing');
     await update(id, { status: 'processing', progress: 0, stage: 'model', etaS: null, error: undefined });
-    let shown = -1, shownStage = '', at = 0;
-    const output = await makeVideo(motion.blob, character.blob, job.settings, (p, stage, eta) => {
+    let shown = -1, shownStage = '', at = 0, moved = performance.now();
+    // Whatever happens inside, the job never hangs: 90 s without any progress ends it.
+    let watch = 0;
+    const stuck = new Promise<never>((_, no) => {
+      watch = window.setInterval(() => performance.now() - moved > 90000 && no(new MakeError('stalled')), 2000);
+    });
+    const making = makeVideo(motion.blob, character.blob, job.settings, (p, stage, eta) => {
+      moved = performance.now();
       const r = Math.floor(p), now = performance.now();
       // At most about once a second, unless the percent or the stage changed.
       if (r === shown && stage === shownStage && now - at < 1000) return;
       shown = r; shownStage = stage; at = now;
       void update(id, { progress: r, stage, etaS: eta == null ? null : Math.round(eta) });
     });
+    const output = await Promise.race([making, stuck]).finally(() => clearInterval(watch));
     await update(id, { status: 'done', progress: 100, stage: undefined, etaS: undefined, output });
   } catch (e) {
     console.warn('make failed', e);

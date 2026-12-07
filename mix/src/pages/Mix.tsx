@@ -2,6 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { ArrowLeftRight, Film, Image as ImageIcon, Sparkles, UserRound, Volume2 } from 'lucide-preact';
 import { Asset, getAsset, onChange } from '../db';
 import { createJob } from '../jobs';
+import { unlockAudio } from '../engine/audio';
 import { Picker } from '../ui/Picker';
 import { BlobImg, useBlobUrl } from '../ui/BlobImg';
 import { errText } from '../copy';
@@ -61,6 +62,7 @@ export function Mix(props: { draft: Draft; setDraft: (d: Draft) => void }) {
 
   async function generate() {
     if (!motion || !character) return;
+    unlockAudio(); // inside the tap: iPhone gives sound only now
     setBusy(true);
     setError(undefined);
     try {
