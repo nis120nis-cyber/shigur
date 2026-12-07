@@ -56,7 +56,6 @@ export function Library() {
               <a class="lib-card" href={`#/library/${j.id}`} aria-label={`סרטון מ־${new Date(j.createdAt).toLocaleString('he-IL')}`}>
                 <BlobImg blob={j.thumb} alt="" />
                 <Progress job={j} />
-                {j.demo && <span class="tag">הדגמה</span>}
               </a>
             </li>
           ))}

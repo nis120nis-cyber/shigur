@@ -11,7 +11,7 @@ export interface Asset {
   createdAt: number;
 }
 
-export type JobStatus = 'uploading' | 'queued' | 'processing' | 'done' | 'failed';
+export type JobStatus = 'queued' | 'processing' | 'done' | 'failed';
 export interface MixSettings {
   background: 'video' | 'photo';
   keepAudio: boolean;
@@ -19,8 +19,6 @@ export interface MixSettings {
 }
 export interface Job {
   id: string;
-  remoteId?: string;
-  demo: boolean;
   createdAt: number;
   status: JobStatus;
   progress: number | null;

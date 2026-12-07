@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'preact/hooks';
-import { ArrowRight, Download, RotateCcw, Share2, Trash2 } from 'lucide-preact';
+import { ArrowRight, Download, RotateCcw, Share2, Trash2, Wand2 } from 'lucide-preact';
 import { Job, deleteJob, getJob, onChange } from '../db';
 import { useBlobUrl, BlobImg } from '../ui/BlobImg';
 import { Progress } from './Library';
 import { errText } from '../copy';
 import type { Draft } from './Mix';
+import { retry } from '../jobs';
 
 export function Result(props: { id: string; onRemix: (d: Partial<Draft>) => void }) {
   const [job, setJob] = useState<Job | null | undefined>(undefined);
@@ -37,7 +38,7 @@ export function Result(props: { id: string; onRemix: (d: Partial<Draft>) => void
         <a class="icon-btn" href="#/library" aria-label="חזרה">
           <ArrowRight size={22} />
         </a>
-        <h1>{job.status === 'done' ? 'הסרטון מוכן' : 'יוצרים את הסרטון'}</h1>
+        <h1>{job.status === 'done' ? 'הסרטון מוכן' : job.status === 'failed' ? 'היצירה נכשלה' : 'יוצרים את הסרטון'}</h1>
         <span />
       </header>
 
@@ -56,7 +57,7 @@ export function Result(props: { id: string; onRemix: (d: Partial<Draft>) => void
                     <div class="bar-fill" style={{ width: `${Math.max(4, job.progress ?? 4)}%` }} />
                   </div>
                   <Progress job={job} />
-                  <p class="muted small">זה לוקח בדרך כלל כמה דקות. אפשר לסגור את המסך, נמשיך ברקע כל עוד הדף פתוח.</p>
+                  <p class="muted small">הסרטון נוצר כאן במכשיר. בערך פעמיים מאורך הסרטון. משאירים את המסך פתוח.</p>
                 </>
               )}
             </div>
@@ -64,7 +65,6 @@ export function Result(props: { id: string; onRemix: (d: Partial<Draft>) => void
         )}
       </div>
 
-      {job.demo && job.status === 'done' && <p class="banner">הדגמה: עם מודל מחובר, כאן תופיע הדמות שלכם עושה את התנועה.</p>}
 
       <div class="actions">
         {job.status === 'done' && job.output && (
@@ -79,6 +79,11 @@ export function Result(props: { id: string; onRemix: (d: Partial<Draft>) => void
             )}
           </>
         )}
+        {job.status === 'failed' && (
+          <button class="btn" onClick={() => retry(job.id)}>
+            <RotateCcw size={18} aria-hidden="true" /> לנסות שוב
+          </button>
+        )}
         <button
           class="btn"
           onClick={() => {
@@ -86,7 +91,7 @@ export function Result(props: { id: string; onRemix: (d: Partial<Draft>) => void
             location.hash = '#/';
           }}
         >
-          <RotateCcw size={18} aria-hidden="true" /> {job.status === 'failed' ? 'לנסות שוב' : 'עוד אחד כזה'}
+          <Wand2 size={18} aria-hidden="true" /> {job.status === 'failed' ? 'לשנות ולנסות' : 'עוד אחד כזה'}
         </button>
         <button
           class="btn ghost"

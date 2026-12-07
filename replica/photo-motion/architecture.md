@@ -5,50 +5,61 @@ Scope chosen by the user: **Mix first** (S09, S10, S11, S15, flow F01).
 
 ## Decision in one line
 
-Its own Cloudflare Worker (`mix/`) with static assets, like `game/`: a
-Preact app served by a small Worker that holds the model key and proxies the
-three model calls. No accounts in the first slice; the library lives on the
-device (IndexedDB).
+**Changed 2026-12-07 (user's choice: free, in the browser).** No model
+provider and no server: the video is made on the device. A static Preact app
+on its own Cloudflare Worker (static assets only), like `game/`. The first
+version, with Replicate behind a Worker, is in git history (commit 7f1da85).
+
+## How a video is made (`mix/src/engine/`)
+
+1. `pose.ts`: MediaPipe Pose Landmarker (full model, self-hosted WASM) with
+   person masks. The photo once (IMAGE mode); the clip sampled at 15 fps
+   (VIDEO mode), keeping a 256 px mask per sample, and the frame's pixels when
+   the background comes from the clip.
+2. `rig.ts`: the photo's pose must be upright and full body (else a clear
+   error); crossed legs are swapped back. A grid mesh over the cut-out,
+   skinned to 10 bones (torso, head, 2×upper arm, 2×forearm, 2×thigh, 2×shin)
+   by distance measured along the body (steps across background cost 25×),
+   and legs only take vertices from their own side.
+   Each frame: torso = least-squares affine of shoulders + hips with squash
+   limited to 70% (a flat cut-out can't turn sideways); limbs = rotate and
+   stretch along the bone; joints the camera lost keep their rest direction;
+   depth from MediaPipe z decides what is in front.
+3. `fill.ts` + `index.ts`: the original person is painted out (push-pull
+   fill). From the clip: a clean background plate from all frames where the
+   spot was free, used under each frame's dilated mask plus a circle around
+   the head (hair is often missed). From the photo: the same fill under the
+   photo's mask. Landmarks are filled across missed frames and smoothed 1-2-1.
+4. `gl.ts`: WebGL2 draws the background and the skinned mesh with a depth
+   test; the clip plays in real time while `MediaRecorder` records the canvas
+   plus the clip's sound (MP4 where the browser can, else WebM).
+
+Takes about the clip's length to analyse plus its length to record (a 6 s
+clip took ~40 s in headless Chromium with software WebGL). The tab must stay
+in front: hidden tabs stop drawing frames, and the job fails with a clear
+message after 15 s without one.
 
 ## Stack
 
 | layer | choice | why |
 | --- | --- | --- |
-| UI | Vite + Preact + TypeScript, plain CSS with tokens | same as `game/`, tiny bundle |
-| API | Cloudflare Worker (`mix/worker/index.ts`), same deploy as the assets | key stays on the server, no CORS, free tier |
-| model | Replicate, official HTTP API, **Wan 2.2 Animate** (open-weights). `wan-video/wan-2.2-animate-replace` when the background comes from the clip, `wan-video/wan-2.2-animate-animation` when it comes from the photo | official API, pay per second, the closest public model to the original's Mix. Swappable: one file (`worker/model.ts`) |
-| files | Replicate Files API (temporary), result proxied through the Worker | no bucket needed for the slice; R2 when we keep videos server-side |
-| quota | Workers KV counter per visitor IP per day (`DAILY_FREE`, default 5) + optional `ACCESS_CODE` | the key spends real money; nothing public without a cap |
-| library | IndexedDB on the device (clips, photos, results as blobs) | no accounts yet |
-| demo mode | when the Worker has no `REPLICATE_API_TOKEN`, the client fakes the job with the same function signatures | the whole flow works and is testable before there is a key |
+| UI | Vite + Preact + TypeScript, plain CSS with tokens | same as `game/`, small bundle |
+| pose + masks | `@mediapipe/tasks-vision` PoseLandmarker full, GPU with CPU fallback | free, on device, already used in `game/` |
+| render | WebGL2 | a skinned mesh needs triangles and a depth test |
+| record | `MediaRecorder` on `canvas.captureStream()` + Web Audio for the clip's sound | built in to every current browser |
+| library | IndexedDB on the device | no accounts |
+| hosting | Cloudflare Workers static assets | free, same account as shigur |
 
-## API
+## Limits, honestly
 
-| method path | does | who | in | out | flow |
-| --- | --- | --- | --- | --- | --- |
-| GET /api/config | live or demo, quota left | anyone | — | `{live, dailyFree, left, needsCode}` | F01 |
-| POST /api/files | upload a clip or photo to the model provider | anyone (size + type checked) | multipart `file` | `{url}` | F01 |
-| POST /api/mix | start a generation, counts against the quota | anyone with quota (and code if set) | `{motionUrl, characterUrl, background, keepAudio, hd}` | `{id}` | F01 |
-| GET /api/mix/:id | status and progress | anyone with the id | — | `{status, progress, error}` | F01 |
-| GET /api/mix/:id/video | stream the result (only from `replicate.delivery`) | anyone with the id | — | mp4 | F01 |
+- It is a moving cut-out, not photoreal video: no new pixels are invented, so
+  turning around, hidden body parts and clothes that move do not look right.
+- Works best with a full-body photo facing the camera, arms a little away
+  from the body, legs a little apart, and a clip with one person seen whole.
+- Slow phones take longer; very long clips are capped at 30 s.
 
-## Parts that bite
+## Build order (next)
 
-- **Cost and abuse:** each video costs money on the owner's Replicate account.
-  Quota per IP per day, an optional access code, size (50 MB) and length
-  (30 s) caps on the clip.
-- **Long jobs:** 1–5 minutes. The client polls every 3 s and survives a
-  reload (jobs are in IndexedDB and resume polling).
-- **Expiring outputs:** Replicate deletes outputs after about an hour, so the
-  client downloads the result into IndexedDB as soon as it is done.
-- **Model input names** were written from the provider's public model pages
-  and could not be checked from this environment (network blocked). They are
-  in one place, `worker/model.ts`.
-- **Consent:** photos of real people. A checkbox on Generate; moderation later.
-
-## Build order
-
-1. Slice (this commit): S09 Mix, S10 pick clip, S11 pick photo, S15 library +
-   result, demo mode, Worker with the real provider calls.
-2. Templates (our own clips), watermark on free, accounts + credits + Stripe,
-   then the feed (S02, S05) with Remix.
+1. Real-device check on phones (speed, Safari MP4 recording).
+2. A sticker outline and a light shadow under the feet (hides edge errors).
+3. Then the feed (S02, S05) with Remix, if wanted.

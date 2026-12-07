@@ -6,7 +6,6 @@ import '@fontsource/rubik/500.css';
 import '@fontsource/rubik/700.css';
 import './tokens.css';
 import './styles.css';
-import { Config, getConfig } from './api';
 import { resumeJobs } from './jobs';
 import { Draft, Mix } from './pages/Mix';
 import { Library } from './pages/Library';
@@ -27,11 +26,8 @@ function useHash() {
 
 function App() {
   const hash = useHash();
-  const [config, setConfig] = useState<Config | null>(null);
   const [draft, setDraft] = useState<Draft>({ background: 'video', keepAudio: true, hd: false });
-  const refresh = () => getConfig().then(setConfig);
   useEffect(() => {
-    refresh();
     resumeJobs();
   }, []);
 
@@ -42,7 +38,7 @@ function App() {
   ) : tab === 'library' ? (
     <Library />
   ) : (
-    <Mix config={config} draft={draft} setDraft={setDraft} refresh={refresh} />
+    <Mix draft={draft} setDraft={setDraft} />
   );
 
   return (

@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
-import { ArrowLeftRight, Film, Image as ImageIcon, Sparkles, UserRound, Volume2, Zap } from 'lucide-preact';
+import { ArrowLeftRight, Film, Image as ImageIcon, Sparkles, UserRound, Volume2 } from 'lucide-preact';
 import { Asset, getAsset, onChange } from '../db';
-import { Config, accessCode } from '../api';
 import { createJob } from '../jobs';
 import { Picker } from '../ui/Picker';
 import { BlobImg, useBlobUrl } from '../ui/BlobImg';
@@ -40,12 +39,11 @@ function Toggle(props: { label: string; note?: string; checked: boolean; onChang
   );
 }
 
-export function Mix(props: { config: Config | null; draft: Draft; setDraft: (d: Draft) => void; refresh: () => void }) {
-  const { config, draft, setDraft } = props;
+export function Mix(props: { draft: Draft; setDraft: (d: Draft) => void }) {
+  const { draft, setDraft } = props;
   const set = (p: Partial<Draft>) => setDraft({ ...draft, ...p });
   const [picker, setPicker] = useState<'clip' | 'photo' | null>(null);
   const [consent, setConsent] = useState(false);
-  const [code, setCode] = useState(accessCode.get());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
 
@@ -59,19 +57,14 @@ export function Mix(props: { config: Config | null; draft: Draft; setDraft: (d: 
     if (draft.characterId && character === undefined) getAsset(draft.characterId).then((a) => !a && set({ characterId: undefined }));
   }, [motion, character]);
 
-  const live = !!config?.live;
-  const left = config ? config.left : null;
-  const out = live && left === 0;
-  const ready = !!motion && !!character && consent && !busy && !out && (!config?.needsCode || !!code);
+  const ready = !!motion && !!character && consent && !busy;
 
   async function generate() {
     if (!motion || !character) return;
     setBusy(true);
     setError(undefined);
     try {
-      if (config?.needsCode) accessCode.set(code);
-      const id = await createJob(motion.id, character.id, { background: draft.background, keepAudio: draft.keepAudio, hd: draft.hd }, live);
-      setTimeout(props.refresh, 4000);
+      const id = await createJob(motion.id, character.id, { background: draft.background, keepAudio: draft.keepAudio, hd: draft.hd });
       location.hash = `#/library/${id}`;
     } catch (e) {
       setError(errText((e as Error).message));
@@ -84,18 +77,8 @@ export function Mix(props: { config: Config | null; draft: Draft; setDraft: (d: 
     <main class="page dark">
       <header class="bar">
         <h1>מיקס</h1>
-        {left != null && (
-          <span class="chip" title="סרטונים חינם שנשארו היום">
-            {live ? left : '∞'} <Zap size={14} fill="currentColor" aria-hidden="true" />
-          </span>
-        )}
       </header>
 
-      {config && !live && (
-        <p class="banner">
-          <strong>מצב הדגמה.</strong> עוד לא חובר מודל יצירה, אז התוצאה תהיה סרטון התנועה עצמו. כל השאר עובד כמו באמת.
-        </p>
-      )}
 
       <button class="slot slot-motion" onClick={() => setPicker('clip')} aria-label={motion ? 'החלפת סרטון התנועה' : 'בחירת סרטון תנועה'}>
         <span class="slot-label">
@@ -160,15 +143,9 @@ export function Mix(props: { config: Config | null; draft: Draft; setDraft: (d: 
       </div>
 
       <div class="panel">
-        <Toggle icon={Sparkles} label="איכות גבוהה" note="(720p, לוקח יותר זמן)" checked={draft.hd} onChange={(v) => set({ hd: v })} />
+        <Toggle icon={Sparkles} label="איכות גבוהה" note="(720p, איטי יותר)" checked={draft.hd} onChange={(v) => set({ hd: v })} />
       </div>
 
-      {config?.needsCode && (
-        <label class="panel field">
-          <span>קוד גישה</span>
-          <input value={code} onInput={(e) => setCode(e.currentTarget.value)} autocomplete="off" />
-        </label>
-      )}
 
       <label class="consent">
         <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.currentTarget.checked)} />
@@ -180,19 +157,9 @@ export function Mix(props: { config: Config | null; draft: Draft; setDraft: (d: 
           {error}
         </p>
       )}
-      {out && (
-        <p class="alert" role="status">
-          {errText('quota')}
-        </p>
-      )}
 
       <button class="btn-primary sticky-cta" disabled={!ready} onClick={generate}>
         {busy ? 'שולחים…' : 'יצירה'}
-        {live && !busy && (
-          <span class="cost">
-            1 <Zap size={14} fill="currentColor" aria-hidden="true" />
-          </span>
-        )}
       </button>
       {(!motion || !character) && <p class="muted center small">צריך סרטון תנועה ותמונה של דמות.</p>}
 

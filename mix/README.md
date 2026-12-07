@@ -1,21 +1,24 @@
 # מיקס
 
-תמונה של דמות + סרטון תנועה = סרטון שבו הדמות עושה את התנועה.
+תמונה של דמות + סרטון תנועה = סרטון שבו הדמות מהתמונה עושה את התנועה.
 
-- רץ כ-Cloudflare Worker עם האתר עצמו (כמו `game/`).
-- היצירה עוברת דרך Replicate (מודל Wan 2.2 Animate, API רשמי). בלי מפתח, האפליקציה עובדת **במצב הדגמה**.
-- הסרטונים, התמונות והתוצאות נשמרים במכשיר בלבד.
+הכול קורה בדפדפן, בחינם, בלי שרת ובלי מפתחות:
+1. מזהים את תנוחת הגוף בתמונה ובכל פריים של הסרטון (MediaPipe Pose, על המכשיר).
+2. גוזרים את הדמות מהתמונה, פורסים עליה רשת ומחברים אותה לשלד.
+3. מזיזים את השלד לפי הסרטון, מוחקים את האדם המקורי מהרקע ומקליטים סרטון חדש (עם הסאונד).
 
-## חיבור המודל
-1. נרשמים ב-replicate.com ויוצרים API token (עולה כסף לכל סרטון).
-2. `npx wrangler secret put REPLICATE_API_TOKEN`
-3. רשות: `npx wrangler secret put ACCESS_CODE` כדי שרק מי שיודע את הקוד יוכל ליצור.
-4. `DAILY_FREE` ב-`wrangler.jsonc` קובע כמה סרטונים ביום מותר לכל מבקר (ברירת מחדל 5).
+המראה הוא של בובה גזורה שזזה, לא וידאו מציאותי של מודל בינה מלאכותית.
+יוצא הכי טוב עם תמונה של גוף שלם, פנים למצלמה, ידיים קצת רחוקות מהגוף ורגליים קצת פתוחות.
+
+## העלאה לאוויר
+כמו `game/`: ב-Cloudflare, **Workers & Pages** ← **Create** ← **Import a repository** ← `shigur`, עם תיקיית השורש `mix`,
+פקודת בנייה `npm run build`, ופקודת פריסה `npx wrangler deploy`.
 
 ## פיתוח
 ```
 npm install
-npm run build && npx wrangler dev   # http://localhost:8787
-npm test                             # בדיקות ה-Worker
-MEDIA=<תיקייה עם motion.mp4, long.mp4, person.png> npm run e2e
+npm run dev        # מוריד את מודל התנוחות בפעם הראשונה
+npm test           # בדיקות למתמטיקה של השלד והמילוי
+npm run build && npx vite preview --port 4173
+MEDIA=<תיקייה עם dance.mp4, person.png, noone.mp4, long.mp4> npm run e2e
 ```
