@@ -1,0 +1,37 @@
+/* Mix tokens. Own palette (not the original's): ink + coral-pink. */
+:root {
+  --c-bg: #0f0d14;
+  --c-surface: #1a1722;
+  --c-surface-2: #252130;
+  --c-border: #363044;
+  --c-text: #f5f3f8;
+  --c-text-muted: #aaa3b8;
+  --c-accent: #ff5c8a;
+  --c-accent-hover: #ff7aa0;
+  --c-on-accent: #14101a;
+  --c-accent-soft: #3a1f2b;
+  --c-danger: #ff6b6b;
+  --c-danger-soft: #3a1d1f;
+  --c-focus: #ffd166;
+  --c-scrim: rgba(8, 6, 12, 0.72);
+  --c-tag-bg: rgba(8, 6, 12, 0.7);
+  --font-sans: Rubik, system-ui, -apple-system, 'Segoe UI', Arial, sans-serif;
+  --fs-xs: 12px;
+  --fs-sm: 14px;
+  --fs-base: 16px;
+  --fs-lg: 20px;
+  --fs-xl: 26px;
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 24px;
+  --sp-6: 32px;
+  --r-sm: 10px;
+  --r-md: 16px;
+  --r-lg: 22px;
+  --r-pill: 999px;
+  --tabs-h: 64px;
+  --page-max: 560px;
+  --shadow-sheet: 0 -12px 40px rgba(0, 0, 0, 0.5);
+}

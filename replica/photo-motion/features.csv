@@ -1,18 +1,18 @@
 feature,area,priority,original,clone,notes
 Sign in (Google / Apple / email),account,must,yes,no,S01
-Mix: motion clip + character photo -> video,create,must,yes,no,S09 core loop; via third-party model API
+Mix: motion clip + character photo -> video,create,must,yes,partial,"S09 core loop; via third-party model API; built; real output needs REPLICATE_API_TOKEN on the Worker, demo mode until then"
 Pick motion from template library,create,must,yes,no,S10; our own templates
-Upload own motion clip (with trim),create,must,yes,no,S10
-Upload character photo with full-body check,create,must,yes,no,S11
-Background: from video or custom,create,should,yes,no,S09
-Keep original audio / lip sync toggle,create,should,yes,no,S09
+Upload own motion clip (with trim),create,must,yes,partial,"S10; upload, 30 s / 50 MB caps; no trim yet"
+Upload character photo with full-body check,create,must,yes,partial,S11; upload + tips; no automatic full-body check
+Background: from video or custom,create,should,yes,yes,S09; from clip (replace model) or from photo (animation model)
+Keep original audio / lip sync toggle,create,should,yes,partial,S09; keep clip sound; no lip sync
 Model picker,create,could,yes,no,S09 only if provider has several
-Credits balance and cost per generation,billing,must,yes,no,80 ⚡ / Generate 2 ⚡
-Free daily quota (5 a day),billing,must,yes,no,listing
+Credits balance and cost per generation,billing,must,yes,partial,80 ⚡ / Generate 2 ⚡; daily free count only; no paid credits
+Free daily quota (5 a day),billing,must,yes,yes,"listing; per IP per day in KV, DAILY_FREE"
 Watermark on free; Fast mode / remove watermark on paid,billing,must,yes,no,S09 S13
-Generation queue with progress and failures,create,must,yes,no,S15; refund credits on failure
-Library of my generations; save / download,create,must,yes,no,S15
-Share link / share sheet,social,must,yes,no,S05
+Generation queue with progress and failures,create,must,yes,yes,S15; refund credits on failure; resumes after reload
+Library of my generations; save / download,create,must,yes,yes,S15; on device (IndexedDB)
+Share link / share sheet,social,must,yes,partial,S05; share sheet with the file; no public link
 Post video public or private,social,must,yes,no,S19 lock icons
 Feed Explore (masonry grid),social,must,yes,no,S02
 Full-screen vertical player with swipe,social,must,yes,no,S05
@@ -34,8 +34,8 @@ Paywall: subscription and credit packs,billing,must,yes,no,S20 Stripe on web
 Leaderboard / challenges tab,social,could,guess,no,S18 not in screenshots
 Settings and delete account,account,should,yes,no,S22
 Content moderation and report button,safety,must,guess,no,uploads of real people
-Consent rule for real people's photos,safety,must,guess,no,terms + upload checkbox
-Hebrew / RTL,account,should,no,no,our addition
+Consent rule for real people's photos,safety,must,guess,partial,terms + upload checkbox; checkbox before Generate
+Hebrew / RTL,account,should,no,yes,our addition
 Live: real-time webcam character swap,create,could,yes,no,S16 needs real-time model
 Its video-3D model,model,skip,yes,no,proprietary; we use a provider API
 Its templates and characters (incl. famous IP),content,skip,yes,no,make our own
