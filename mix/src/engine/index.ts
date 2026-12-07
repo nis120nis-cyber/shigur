@@ -46,22 +46,40 @@ function lerpLm(a: Lm[], b: Lm[], k: number): Lm[] {
 const median = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)];
 const even = (n: number) => Math.max(2, Math.round(n / 2) * 2);
 
-/** A soft-edged cut-out of the person (RGBA canvas). */
+/** The cut-out of the person (RGBA canvas): the edge pulled in a little, so no rim of
+ * the photo's old background shows around them. */
 function cutout(bitmap: ImageBitmap, mask: Uint8Array, w: number, h: number) {
   const c = new OffscreenCanvas(w, h);
   const ctx = c.getContext('2d')!;
   ctx.drawImage(bitmap, 0, 0);
   const img = ctx.getImageData(0, 0, w, h);
+  const r = Math.max(1, Math.round(Math.max(w, h) / 400)); // about 2 px on a 1024 px photo
+  const inner = erode(mask, w, h, r);
   for (let i = 0; i < w * h; i++) {
-    const m = mask[i] / 255;
-    img.data[i * 4 + 3] = Math.round(255 * Math.min(1, Math.max(0, (m - 0.35) / 0.3)));
+    const m = inner[i] / 255;
+    img.data[i * 4 + 3] = Math.round(255 * Math.min(1, Math.max(0, (m - 0.5) / 0.2)));
   }
   ctx.putImageData(img, 0, 0);
   return c;
 }
 
+function erode(m: Uint8Array, w: number, h: number, r: number) {
+  const tmp = new Uint8Array(m.length), out = new Uint8Array(m.length);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    let v = 255;
+    for (let d = -r; d <= r; d++) v = Math.min(v, m[y * w + Math.min(w - 1, Math.max(0, x + d))]);
+    tmp[y * w + x] = v;
+  }
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    let v = 255;
+    for (let d = -r; d <= r; d++) v = Math.min(v, tmp[Math.min(h - 1, Math.max(0, y + d)) * w + x]);
+    out[y * w + x] = v;
+  }
+  return out;
+}
+
 /** Background with the person painted out (low-res RGB). */
-function plateFromPhoto(bitmap: ImageBitmap, mask: Uint8Array, w: number, h: number) {
+function plateFromPhoto(bitmap: ImageBitmap, mask: Uint8Array, w: number, h: number, lm: Lm[]) {
   const k = MASK_SIDE / Math.max(w, h);
   const pw = Math.max(8, Math.round(w * k)), ph = Math.max(8, Math.round(h * k));
   const c = new OffscreenCanvas(pw, ph);
@@ -70,6 +88,8 @@ function plateFromPhoto(bitmap: ImageBitmap, mask: Uint8Array, w: number, h: num
   const px = ctx.getImageData(0, 0, pw, ph).data;
   const small = new Uint8Array(pw * ph);
   for (let y = 0; y < ph; y++) for (let x = 0; x < pw; x++) small[y * pw + x] = mask[Math.min(h - 1, Math.floor((y + 0.5) / k)) * w + Math.min(w - 1, Math.floor((x + 0.5) / k))];
+  addHead(small, pw, ph, lm, k);
+  addEnds(small, pw, ph, lm, k);
   const m = dilate(small, pw, ph, 7);
   const rgb = new Float32Array(pw * ph * 3), wt = new Float32Array(pw * ph);
   for (let i = 0; i < pw * ph; i++) {
@@ -91,12 +111,27 @@ function addHead(m: Uint8Array, W: number, H: number, lm: Lm[] | null, k: number
       if ((x - cx) ** 2 + (y - cy) ** 2 < r * r) m[y * W + x] = 255;
 }
 
+/** Hands and feet too: the person mask often misses shoes and fingers. */
+function addEnds(m: Uint8Array, W: number, H: number, lm: Lm[] | null, k: number) {
+  if (!lm) return;
+  const torso = Math.hypot((lm[11].x + lm[12].x - lm[23].x - lm[24].x) / 2, (lm[11].y + lm[12].y - lm[23].y - lm[24].y) / 2);
+  const disc = (i: number, rr: number) => {
+    const cx = lm[i].x * k, cy = lm[i].y * k, r = rr * torso * k + 2;
+    for (let y = Math.max(0, Math.floor(cy - r)); y < Math.min(H, cy + r); y++)
+      for (let x = Math.max(0, Math.floor(cx - r)); x < Math.min(W, cx + r); x++)
+        if ((x - cx) ** 2 + (y - cy) ** 2 < r * r) m[y * W + x] = 255;
+  };
+  for (const i of [15, 16, 17, 18, 19, 20, 21, 22]) disc(i, 0.18);
+  for (const i of [27, 28, 29, 30, 31, 32]) disc(i, 0.3);
+}
+
 function plateFromClip(frames: ClipFrame[], W: number, H: number, k: number) {
   const rgb = new Float32Array(W * H * 3), wt = new Float32Array(W * H);
   const masks: Uint8Array[] = [];
   for (const f of frames) {
     const base = f.mask ? f.mask.slice() : new Uint8Array(W * H);
     addHead(base, W, H, f.lm, k);
+    addEnds(base, W, H, f.lm, k);
     const m = dilate(base, W, H, 7);
     masks.push(m);
     if (!f.px) continue;
@@ -165,7 +200,7 @@ export async function makeVideo(motion: Blob, photo: Blob, s: MakeSettings, onPr
       sc = (torsoLenOf(ph.lm) * k) / median(lms.map(torsoLenOf));
       const p0 = pelvisOf(lms[0]), pr = pelvisOf(ph.lm);
       tx = pr[0] * k - p0[0] * sc; ty = pr[1] * k - p0[1] * sc;
-      const pl = plateFromPhoto(ph.bitmap, ph.mask, ph.w, ph.h);
+      const pl = plateFromPhoto(ph.bitmap, ph.mask, ph.w, ph.h, ph.lm);
       r.setRGB('plate', pl.plate, pl.pw, pl.ph);
       r.setMask(pl.mask, pl.pw, pl.ph);
       r.setImage('base', ph.bitmap);

@@ -136,7 +136,7 @@ export function Mix(props: { draft: Draft; setDraft: (d: Draft) => void }) {
                 <span>מהתמונה</span>
               </label>
             </div>
-            <small class="muted">{draft.background === 'video' ? 'הדמות נכנסת לתוך הסצנה' : 'התמונה עצמה מתעוררת'}</small>
+            <small class="muted">{draft.background === 'video' ? 'הדמות נכנסת לסצנה. נראה טוב רק כשהאדם בסרטון רחוק וזז ממקום למקום' : 'התמונה עצמה מתעוררת (נראה הכי טוב)'}</small>
           </fieldset>
           <div class="panel">
             <Toggle icon={Volume2} label="הסאונד של הסרטון" checked={draft.keepAudio} onChange={(v) => set({ keepAudio: v })} />

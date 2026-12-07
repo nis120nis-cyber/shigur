@@ -199,6 +199,13 @@ export function buildMesh(rest: Skeleton, w: number, h: number, alpha: (x: numbe
   for (let v = 0; v < n; v++) { uv[v * 2] = restA[v * 2] / w; uv[v * 2 + 1] = restA[v * 2 + 1] / h; }
   const torsoLen = len(sub(rest.segs.torso.b, rest.segs.torso.a)) || 1;
   const geo = geodesic(restA, tris, rest, cell, (x, y) => alpha(Math.min(w - 1, Math.max(0, x)), Math.min(h - 1, Math.max(0, y))));
+  // Islands the walk along the body can't reach (a shoe or a hand the mask cut off from
+  // the rest): fall back to straight-line distance, so they move with the nearest bone.
+  for (let v = 0; v < n; v++) {
+    if (geo.some((g) => isFinite(g[v]))) continue;
+    const p: V2 = [restA[v * 2], restA[v * 2 + 1]];
+    BONES.forEach((id, bi) => (geo[bi][v] = id === 'torso' ? distToTorso(p, rest.torsoPts) : distToSeg(p, rest.segs[id])));
+  }
   const { bone, weight } = skinWeights(restA, geo, rest, torsoLen * 0.08);
   return { rest: restA, uv, tris: new Uint32Array(tris), bone, weight };
 }

@@ -27,7 +27,7 @@ function useHash() {
 
 function App() {
   const hash = useHash();
-  const [draft, setDraft] = useState<Draft>({ background: 'video', keepAudio: true, hd: false });
+  const [draft, setDraft] = useState<Draft>({ background: 'photo', keepAudio: true, hd: false });
   useEffect(() => {
     resumeJobs();
     // Start loading the pose model now, so it is ready by the time the user taps Create.
