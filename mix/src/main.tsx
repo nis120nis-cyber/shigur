@@ -12,10 +12,10 @@ import { Library } from './pages/Library';
 import { Result } from './pages/Result';
 
 function useHash() {
-  const [h, setH] = useState(location.hash || '#/');
+  const [h, setH] = useState(location.hash || '#mix');
   useEffect(() => {
     const f = () => {
-      setH(location.hash || '#/');
+      setH(location.hash || '#mix');
       window.scrollTo(0, 0);
     };
     addEventListener('hashchange', f);
@@ -31,8 +31,8 @@ function App() {
     resumeJobs();
   }, []);
 
-  const m = hash.match(/^#\/library\/([\w-]+)$/);
-  const tab = hash.startsWith('#/library') ? 'library' : 'mix';
+  const m = hash.match(/^#v-([\w-]+)$/);
+  const tab = hash === '#library' || m ? 'library' : 'mix';
   const page = m ? (
     <Result id={m[1]} onRemix={(d) => setDraft({ ...draft, ...d })} />
   ) : tab === 'library' ? (
@@ -45,11 +45,11 @@ function App() {
     <>
       {page}
       <nav class="tabs" aria-label="ניווט">
-        <a href="#/" aria-current={tab === 'mix' ? 'page' : undefined}>
+        <a href="#mix" aria-current={tab === 'mix' ? 'page' : undefined}>
           <Wand2 size={22} aria-hidden="true" />
           מיקס
         </a>
-        <a href="#/library" aria-current={tab === 'library' ? 'page' : undefined}>
+        <a href="#library" aria-current={tab === 'library' ? 'page' : undefined}>
           <Clapperboard size={22} aria-hidden="true" />
           הסרטונים שלי
         </a>

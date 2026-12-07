@@ -65,7 +65,7 @@ export function Mix(props: { draft: Draft; setDraft: (d: Draft) => void }) {
     setError(undefined);
     try {
       const id = await createJob(motion.id, character.id, { background: draft.background, keepAudio: draft.keepAudio, hd: draft.hd });
-      location.hash = `#/library/${id}`;
+      location.hash = `#v-${id}`;
     } catch (e) {
       setError(errText((e as Error).message));
     } finally {

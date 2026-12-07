@@ -44,7 +44,7 @@ export function Library() {
         <div class="empty">
           <Film size={40} aria-hidden="true" />
           <p>עוד לא יצרתם סרטון.</p>
-          <a class="btn-primary" href="#/">
+          <a class="btn-primary" href="#mix">
             ליצירה הראשונה
           </a>
         </div>
@@ -53,7 +53,7 @@ export function Library() {
         <ul class="lib-grid">
           {jobs.map((j) => (
             <li key={j.id}>
-              <a class="lib-card" href={`#/library/${j.id}`} aria-label={`סרטון מ־${new Date(j.createdAt).toLocaleString('he-IL')}`}>
+              <a class="lib-card" href={`#v-${j.id}`} aria-label={`סרטון מ־${new Date(j.createdAt).toLocaleString('he-IL')}`}>
                 <BlobImg blob={j.thumb} alt="" />
                 <Progress job={j} />
               </a>

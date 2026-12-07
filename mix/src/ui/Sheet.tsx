@@ -5,7 +5,10 @@ import { X } from 'lucide-preact';
 export function Sheet(props: { title: string; onClose: () => void; children: ComponentChildren }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
-    ref.current?.showModal();
+    const d = ref.current;
+    d?.showModal();
+    // Close it properly before it leaves the page, so nothing stays inert behind it.
+    return () => d?.open && d.close();
   }, []);
   return (
     <dialog

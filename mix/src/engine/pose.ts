@@ -2,14 +2,29 @@
 import { FilesetResolver, PoseLandmarker, PoseLandmarkerResult } from '@mediapipe/tasks-vision';
 import type { Lm } from './rig';
 
-const BASE = '/mediapipe/';
+const BASE = new URL('mediapipe/', document.baseURI).href;
 let imageLm: Promise<PoseLandmarker> | null = null;
 let videoLm: Promise<PoseLandmarker> | null = null;
 
+// The model as a file, or (where .task files can't be served) as base64 text.
+let model: Promise<Uint8Array> | null = null;
+function loadModel() {
+  return (model ??= (async () => {
+    const r = await fetch(BASE + 'pose_landmarker_full.task').catch(() => null);
+    if (r?.ok) return new Uint8Array(await r.arrayBuffer());
+    const t = await fetch(BASE + 'pose_landmarker_full.task.b64.txt');
+    if (!t.ok) throw new Error('model');
+    const bin = atob((await t.text()).trim());
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  })());
+}
+
 async function create(mode: 'IMAGE' | 'VIDEO') {
-  const files = await FilesetResolver.forVisionTasks(BASE);
+  const [files, buf] = await Promise.all([FilesetResolver.forVisionTasks(BASE.replace(/\/$/, '')), loadModel()]); // it adds the slash itself
   const opts = (delegate: 'GPU' | 'CPU') => ({
-    baseOptions: { modelAssetPath: BASE + 'pose_landmarker_full.task', delegate },
+    baseOptions: { modelAssetBuffer: buf, delegate },
     runningMode: mode,
     numPoses: 1,
     minPoseDetectionConfidence: 0.4,

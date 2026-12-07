@@ -10,4 +10,7 @@ if (!existsSync(model)) {
   if (!r.ok) throw new Error(`model download failed: ${r.status}`);
   writeFileSync(model, Buffer.from(await r.arrayBuffer()));
 }
+// Hosts that only serve known file types (claude.ai artifacts) get it as base64 text.
+import { readFileSync } from 'node:fs';
+writeFileSync(model + '.b64.txt', readFileSync(model).toString('base64'));
 console.log('mediapipe ready');

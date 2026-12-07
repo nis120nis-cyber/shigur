@@ -6,6 +6,7 @@ import { Progress } from './Library';
 import { errText } from '../copy';
 import type { Draft } from './Mix';
 import { retry } from '../jobs';
+import { saveFile } from '../save';
 
 export function Result(props: { id: string; onRemix: (d: Partial<Draft>) => void }) {
   const [job, setJob] = useState<Job | null | undefined>(undefined);
@@ -15,6 +16,8 @@ export function Result(props: { id: string; onRemix: (d: Partial<Draft>) => void
     return onChange(load);
   }, [props.id]);
   const url = useBlobUrl(job?.output);
+  const [sure, setSure] = useState(false);
+  const [note, setNote] = useState<string>();
 
   if (job === undefined) return <main class="page dark" />;
   if (job === null)
@@ -22,20 +25,27 @@ export function Result(props: { id: string; onRemix: (d: Partial<Draft>) => void
       <main class="page dark">
         <div class="empty">
           <p>הסרטון הזה לא נמצא במכשיר.</p>
-          <a class="btn-primary" href="#/library">
+          <a class="btn-primary" href="#library">
             לסרטונים שלי
           </a>
         </div>
       </main>
     );
 
-  const file = () => new File([job.output!], `mix-${job.id.slice(0, 8)}.mp4`, { type: job.output!.type || 'video/mp4' });
+  const ext = (job.output?.type || '').includes('webm') ? 'webm' : 'mp4';
+  const file = () => new File([job.output!], `mix-${job.id.slice(0, 8)}.${ext}`, { type: job.output!.type || 'video/mp4' });
+  async function save() {
+    setNote(undefined);
+    const f = file();
+    const r = await saveFile(f.name, f);
+    if (r === 'failed') setNote('לא הצלחנו לשמור את הקובץ.');
+  }
   const canShare = typeof navigator.canShare === 'function' && job.output && navigator.canShare({ files: [file()] });
 
   return (
     <main class="page dark result">
       <header class="bar">
-        <a class="icon-btn" href="#/library" aria-label="חזרה">
+        <a class="icon-btn" href="#library" aria-label="חזרה">
           <ArrowRight size={22} />
         </a>
         <h1>{job.status === 'done' ? 'הסרטון מוכן' : job.status === 'failed' ? 'היצירה נכשלה' : 'יוצרים את הסרטון'}</h1>
@@ -66,12 +76,17 @@ export function Result(props: { id: string; onRemix: (d: Partial<Draft>) => void
       </div>
 
 
+      {note && (
+        <p class="muted center small" role="status">
+          {note}
+        </p>
+      )}
       <div class="actions">
         {job.status === 'done' && job.output && (
           <>
-            <a class="btn" href={url} download={file().name}>
+            <button class="btn" onClick={save}>
               <Download size={18} aria-hidden="true" /> שמירה
-            </a>
+            </button>
             {canShare && (
               <button class="btn" onClick={() => navigator.share({ files: [file()] }).catch(() => {})}>
                 <Share2 size={18} aria-hidden="true" /> שיתוף
@@ -88,22 +103,26 @@ export function Result(props: { id: string; onRemix: (d: Partial<Draft>) => void
           class="btn"
           onClick={() => {
             props.onRemix({ motionId: job.motionId, characterId: job.characterId, ...job.settings });
-            location.hash = '#/';
+            location.hash = '#mix';
           }}
         >
           <Wand2 size={18} aria-hidden="true" /> {job.status === 'failed' ? 'לשנות ולנסות' : 'עוד אחד כזה'}
         </button>
-        <button
-          class="btn ghost"
-          onClick={async () => {
-            if (confirm('למחוק את הסרטון מהמכשיר?')) {
+        {sure ? (
+          <button
+            class="btn danger"
+            onClick={async () => {
               await deleteJob(job.id);
-              location.hash = '#/library';
-            }
-          }}
-        >
-          <Trash2 size={18} aria-hidden="true" /> מחיקה
-        </button>
+              location.hash = '#library';
+            }}
+          >
+            <Trash2 size={18} aria-hidden="true" /> כן, למחוק
+          </button>
+        ) : (
+          <button class="btn ghost" onClick={() => setSure(true)}>
+            <Trash2 size={18} aria-hidden="true" /> מחיקה
+          </button>
+        )}
       </div>
     </main>
   );

@@ -1,4 +1,5 @@
 import { defineConfig } from 'vite';
 import preact from '@preact/preset-vite';
 
-export default defineConfig({ plugins: [preact()] });
+// Relative paths: works at a site root and inside a claude.ai artifact.
+export default defineConfig({ base: './', plugins: [preact()] });

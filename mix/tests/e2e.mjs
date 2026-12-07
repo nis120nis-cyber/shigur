@@ -20,7 +20,7 @@ const pick = async (slot, file) => {
 };
 const generate = async () => {
   await p.getByRole('button', { name: 'יצירה' }).click();
-  await p.waitForURL(/#\/library\//);
+  await p.waitForURL(/#v-/);
 };
 const finished = () => p.waitForFunction(() => /הסרטון מוכן|היצירה נכשלה/.test(document.querySelector('h1')?.textContent || ''), null, { timeout: 240000, polling: 500 });
 
@@ -50,7 +50,8 @@ const info = await p.evaluate(() => new Promise((ok) => {
 ok(info.w > 0 && info.h > 0, `output plays (${info.w}x${info.h})`);
 await p.waitForTimeout(1200);
 await p.screenshot({ path: `${OUT}/S15.png` });
-ok(await p.getByRole('link', { name: 'שמירה' }).isVisible(), 'save shown');
+ok(await p.getByRole('button', { name: 'שמירה' }).isVisible(), 'save shown');
+const dl = p.waitForEvent('download'); await p.getByRole('button', { name: 'שמירה' }).click(); ok(/\.(mp4|webm)$/.test((await dl).suggestedFilename()), 'save downloads the video');
 await p.reload();
 await p.locator('h1', { hasText: 'הסרטון מוכן' }).waitFor();
 ok(true, 'result survives reload');

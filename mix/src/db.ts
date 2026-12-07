@@ -33,6 +33,7 @@ export interface Job {
 let dbp: Promise<IDBDatabase> | null = null;
 function db(): Promise<IDBDatabase> {
   return (dbp ??= new Promise((ok, no) => {
+    if (typeof indexedDB === 'undefined') return no(new Error('no_idb'));
     const r = indexedDB.open('mix', 1);
     r.onupgradeneeded = () => {
       r.result.createObjectStore('assets', { keyPath: 'id' });
@@ -43,8 +44,26 @@ function db(): Promise<IDBDatabase> {
   }));
 }
 
+// Where IndexedDB is not allowed, keep everything in memory for this visit.
+const mem: Record<string, Map<string, any>> = { assets: new Map(), jobs: new Map() };
+let memOnly = false;
+function memReq(store: string, fn: (s: IDBObjectStore) => IDBRequest<any>): any {
+  const m = mem[store];
+  const fake = {
+    put: (v: any) => (m.set(v.id, v), v.id),
+    get: (k: string) => m.get(k),
+    getAll: () => [...m.values()],
+    delete: (k: string) => (m.delete(k), undefined),
+  };
+  return fn(fake as unknown as IDBObjectStore);
+}
+
 function tx<T>(store: string, mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
-  return db().then(
+  if (memOnly) return Promise.resolve(memReq(store, fn));
+  return db().catch(() => { memOnly = true; return null; }).then((d) => (d ? run<T>(d, store, mode, fn) : (memReq(store, fn) as T)));
+}
+function run<T>(d: IDBDatabase, store: string, mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+  return Promise.resolve(d).then(
     (d) =>
       new Promise<T>((ok, no) => {
         const req = fn(d.transaction(store, mode).objectStore(store));
