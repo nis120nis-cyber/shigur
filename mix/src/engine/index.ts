@@ -111,7 +111,12 @@ function plateFromClip(frames: ClipFrame[], W: number, H: number, k: number) {
 }
 
 function pickMime() {
-  const opts = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
+  // H.264 in MP4 first: the one every phone, gallery and messaging app opens.
+  const opts = [
+    'video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4;codecs=avc1.42E01E',
+    'video/mp4;codecs=avc1,opus', 'video/mp4;codecs=avc1', 'video/mp4',
+    'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm',
+  ];
   return opts.find((m) => typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported(m)) || '';
 }
 
@@ -212,7 +217,7 @@ export async function makeVideo(motion: Blob, photo: Blob, s: MakeSettings, onPr
     await seekTo(video, 0, 4000);
     drawAt(0);
     onProgress(62, 'record', dur + 1);
-    rec.start(250);
+    rec.start(); // one piece at the end: Safari's sliced MP4s don't open in Photos or Files
     video.muted = true;
     const played = await within(video.play().then(() => true, () => false), 5000);
     if (!played) throw new MakeError('stalled');
