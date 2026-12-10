@@ -361,9 +361,10 @@ async function handleUpload(req, env, url, user) {
 }
 
 // robots.txt: hosted sites (/s/) are open to all crawlers, including AI search crawlers;
+// /shigur.js is allowed too, so Google can run the pages that use it when it renders them;
 // every site that uploaded its own sitemap.xml gets a Sitemap line
 async function robotsTxt(env, origin) {
-  let body = "User-agent: *\nDisallow: /\nAllow: /s/\nAllow: /privacy\nAllow: /terms\nAllow: /docs\n";
+  let body = "User-agent: *\nDisallow: /\nAllow: /s/\nAllow: /shigur.js\nAllow: /privacy\nAllow: /terms\nAllow: /docs\n";
   try {
     const lines = [];
     let cursor;
