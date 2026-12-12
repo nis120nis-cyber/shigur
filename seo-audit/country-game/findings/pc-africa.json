@@ -1,0 +1,118 @@
+{
+  "url": "https://shigur.nis120nis.workers.dev/s/country-game/africa/",
+  "source": "file",
+  "status_code": null,
+  "headers_available": false,
+  "facts": {
+    "title": "\u05de\u05d3\u05d9\u05e0\u05d5\u05ea \u05d0\u05e4\u05e8\u05d9\u05e7\u05d4 \u05d5\u05d1\u05d9\u05e8\u05d5\u05ea\u05d9\u05d4\u05df \u2013 \u05db\u05dc 54 \u05d4\u05de\u05d3\u05d9\u05e0\u05d5\u05ea \u05e2\u05dd \u05d3\u05d2\u05dc\u05d9\u05dd | \u05d0\u05d9\u05d6\u05d5 \u05de\u05d3\u05d9\u05e0\u05d4 \u05d6\u05d5?",
+    "title_length": 65,
+    "title_count": 1,
+    "meta_description": "\u05e8\u05e9\u05d9\u05de\u05ea \u05db\u05dc \u05de\u05d3\u05d9\u05e0\u05d5\u05ea \u05d0\u05e4\u05e8\u05d9\u05e7\u05d4 \u05d5\u05d1\u05d9\u05e8\u05d5\u05ea\u05d9\u05d4\u05df, \u05e2\u05dd \u05d3\u05d2\u05dc \u05dc\u05db\u05dc \u05de\u05d3\u05d9\u05e0\u05d4. \u05de\u05d5\u05e9\u05dc\u05dd \u05dc\u05dc\u05de\u05d9\u05d3\u05d4 \u05d5\u05dc\u05d7\u05d6\u05e8\u05d4 \u05dc\u05e4\u05e0\u05d9 \u05de\u05d1\u05d7\u05df, \u05d5\u05d0\u05d7\u05e8 \u05db\u05da \u05ea\u05e8\u05d2\u05d5\u05dc \u05d1\u05d7\u05d9\u05d3\u05d5\u05df \u05de\u05d3\u05d9\u05e0\u05d5\u05ea \u05d7\u05d9\u05e0\u05de\u05d9 \u05d1\u05e2\u05d1\u05e8\u05d9\u05ea.",
+    "meta_description_length": 124,
+    "h1": [
+      "\u05de\u05d3\u05d9\u05e0\u05d5\u05ea \u05d0\u05e4\u05e8\u05d9\u05e7\u05d4 \u05d5\u05d1\u05d9\u05e8\u05d5\u05ea\u05d9\u05d4\u05df"
+    ],
+    "h1_count": 1,
+    "heading_level_skips": 0,
+    "template_heading_level_skips": 0,
+    "canonical": "https://shigur.nis120nis.workers.dev/s/country-game/africa/",
+    "canonical_status": "self",
+    "canonical_note": null,
+    "meta_robots": null,
+    "x_robots_tag": null,
+    "x_robots_other_agents": [],
+    "hreflang_count": 0,
+    "lang": "he",
+    "has_doctype": true,
+    "meta_charset": "utf-8",
+    "header_charset": null,
+    "has_viewport": true,
+    "images": {
+      "total": 114,
+      "missing_alt": 0,
+      "empty_alt": 0,
+      "missing_dimensions": 0,
+      "first_image_lazy": true
+    },
+    "links": {
+      "total": 12,
+      "without_text": 0,
+      "generic_anchor": 0,
+      "http_on_https": 0
+    },
+    "mixed_content": 0,
+    "url": {
+      "length": 59,
+      "query_params": []
+    },
+    "html_bytes": 53260,
+    "dom": {
+      "nodes": 433,
+      "max_depth": 10,
+      "max_children": 54,
+      "widest_element": "tbody"
+    },
+    "open_graph": {
+      "og:type": "website",
+      "og:locale": "he_IL",
+      "og:site_name": "\u05d0\u05d9\u05d6\u05d5 \u05de\u05d3\u05d9\u05e0\u05d4 \u05d6\u05d5?",
+      "og:title": "\u05de\u05d3\u05d9\u05e0\u05d5\u05ea \u05d0\u05e4\u05e8\u05d9\u05e7\u05d4 \u05d5\u05d1\u05d9\u05e8\u05d5\u05ea\u05d9\u05d4\u05df \u2013 \u05db\u05dc 54 \u05d4\u05de\u05d3\u05d9\u05e0\u05d5\u05ea \u05e2\u05dd \u05d3\u05d2\u05dc\u05d9\u05dd | \u05d0\u05d9\u05d6\u05d5 \u05de\u05d3\u05d9\u05e0\u05d4 \u05d6\u05d5?",
+      "og:description": "\u05e8\u05e9\u05d9\u05de\u05ea \u05db\u05dc \u05de\u05d3\u05d9\u05e0\u05d5\u05ea \u05d0\u05e4\u05e8\u05d9\u05e7\u05d4 \u05d5\u05d1\u05d9\u05e8\u05d5\u05ea\u05d9\u05d4\u05df, \u05e2\u05dd \u05d3\u05d2\u05dc \u05dc\u05db\u05dc \u05de\u05d3\u05d9\u05e0\u05d4. \u05de\u05d5\u05e9\u05dc\u05dd \u05dc\u05dc\u05de\u05d9\u05d3\u05d4 \u05d5\u05dc\u05d7\u05d6\u05e8\u05d4 \u05dc\u05e4\u05e0\u05d9 \u05de\u05d1\u05d7\u05df, \u05d5\u05d0\u05d7\u05e8 \u05db\u05da \u05ea\u05e8\u05d2\u05d5\u05dc \u05d1\u05d7\u05d9\u05d3\u05d5\u05df \u05de\u05d3\u05d9\u05e0\u05d5\u05ea \u05d7\u05d9\u05e0\u05de\u05d9 \u05d1\u05e2\u05d1\u05e8\u05d9\u05ea.",
+      "og:url": "https://shigur.nis120nis.workers.dev/s/country-game/africa/",
+      "og:image": "https://shigur.nis120nis.workers.dev/s/country-game/share.png"
+    },
+    "jsonld_blocks": 1,
+    "jsonld_invalid": 0,
+    "word_count": 292,
+    "words_measured": true,
+    "title_relevance": 1.0,
+    "description_relevance": 0.35
+  },
+  "findings": [
+    {
+      "id": "title-too-long",
+      "severity": "Medium",
+      "message": "The title is longer than 60 characters and may be truncated in results. This is a display heuristic, not a published search engine limit.",
+      "evidence": "65 characters: \u05de\u05d3\u05d9\u05e0\u05d5\u05ea \u05d0\u05e4\u05e8\u05d9\u05e7\u05d4 \u05d5\u05d1\u05d9\u05e8\u05d5\u05ea\u05d9\u05d4\u05df \u2013 \u05db\u05dc 54 \u05d4\u05de\u05d3\u05d9\u05e0\u05d5\u05ea \u05e2\u05dd \u05d3\u05d2\u05dc\u05d9\u05dd | \u05d0\u05d9\u05d6\u05d5 \u05de\u05d3\u05d9\u05e0\u05d4 \u05d6\u05d5?"
+    },
+    {
+      "id": "first-image-lazy-loaded",
+      "severity": "Medium",
+      "message": "The first image in the main content is lazy loaded. It is often the largest paint, and lazy loading delays it.",
+      "evidence": "loading=\"lazy\" on ../flags-img/ug.svg"
+    }
+  ],
+  "not_checked": [
+    {
+      "id": "noindex-header",
+      "reason": "no response headers were supplied"
+    },
+    {
+      "id": "charset-mismatch",
+      "reason": "no response headers were supplied"
+    }
+  ],
+  "thresholds": {
+    "title_min_chars": 30,
+    "title_max_chars": 60,
+    "meta_description_min_chars": 120,
+    "meta_description_max_chars": 160,
+    "url_max_chars": 100,
+    "html_max_bytes": 2000000,
+    "thin_content_min_words": 200,
+    "dom_max_depth": 32,
+    "dom_max_children": 60,
+    "title_relevance_min": 0.3,
+    "description_relevance_min": 0.2,
+    "relevance_min_words": 50,
+    "evidence_max_chars": 200
+  },
+  "summary": {
+    "Critical": 0,
+    "High": 0,
+    "Medium": 2,
+    "Low": 0,
+    "total": 2,
+    "checks_run": 45
+  }
+}

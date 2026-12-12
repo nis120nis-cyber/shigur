@@ -1,0 +1,38 @@
+{
+  "meta": {
+    "start_url": "https://shigur.nis120nis.workers.dev/s/country-game",
+    "canonical_host": "shigur.nis120nis.workers.dev",
+    "pages_crawled": 0,
+    "max_pages": 100,
+    "robots_skipped": 1,
+    "robots_status": "unreachable_disallow_all",
+    "robots_http_status": null,
+    "robots_error": "url_safety: DNS resolution failed for shigur.nis120nis.workers.dev: [Errno -2] Name or service not known",
+    "crawl_blocked_reason": "robots.txt could not be read (unreachable_disallow_all, no HTTP response: url_safety: DNS resolution failed for shigur.nis120nis.workers.dev: [Errno -2] Name or service not known). Per RFC 9309 the crawler assumed complete disallow and crawled no pages. This is a blocked crawl, not an empty site.",
+    "errors_count": 0,
+    "sitemap_urls_count": 0,
+    "depth_limited": false,
+    "rate_limited": false,
+    "truncated": false,
+    "crawl_complete": false
+  },
+  "summary": {
+    "status_counts": {},
+    "duplicate_titles": [],
+    "duplicate_descriptions": [],
+    "duplicate_h1s": [],
+    "missing_titles": [],
+    "missing_descriptions": [],
+    "thin_pages_under_300w": [],
+    "redirect_chains": [],
+    "broken_internal_links": [],
+    "orphan_urls": [],
+    "orphans_verified": false,
+    "unverified_orphan_candidates": [],
+    "uncrawled_sitemap_urls": [],
+    "ai_directive_pages": [],
+    "top_linked_pages": [],
+    "least_linked_pages": []
+  },
+  "pages": []
+}

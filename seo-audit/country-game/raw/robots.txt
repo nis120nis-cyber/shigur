@@ -1,0 +1,9 @@
+User-agent: *
+Disallow: /
+Allow: /s/
+Allow: /shigur.js
+Allow: /privacy
+Allow: /terms
+Allow: /docs
+
+Sitemap: https://shigur.nis120nis.workers.dev/s/country-game/sitemap.xml

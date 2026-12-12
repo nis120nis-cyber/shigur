@@ -1,0 +1,48 @@
+{
+  "target": "https://shigur.nis120nis.workers.dev",
+  "robots_url": "https://shigur.nis120nis.workers.dev/robots.txt",
+  "declared": [],
+  "found": [],
+  "checked": [
+    {
+      "url": "https://shigur.nis120nis.workers.dev/sitemap.xml",
+      "query_redacted": false,
+      "source": "common_path",
+      "status_code": null,
+      "kind": null,
+      "valid": false,
+      "error": "URL safety validation failed"
+    },
+    {
+      "url": "https://shigur.nis120nis.workers.dev/sitemap_index.xml",
+      "query_redacted": false,
+      "source": "common_path",
+      "status_code": null,
+      "kind": null,
+      "valid": false,
+      "error": "URL safety validation failed"
+    },
+    {
+      "url": "https://shigur.nis120nis.workers.dev/sitemap-index.xml",
+      "query_redacted": false,
+      "source": "common_path",
+      "status_code": null,
+      "kind": null,
+      "valid": false,
+      "error": "URL safety validation failed"
+    },
+    {
+      "url": "https://shigur.nis120nis.workers.dev/wp-sitemap.xml",
+      "query_redacted": false,
+      "source": "common_path",
+      "status_code": null,
+      "kind": null,
+      "valid": false,
+      "error": "URL safety validation failed"
+    }
+  ],
+  "warnings": [
+    "robots.txt could not be fetched safely"
+  ],
+  "error": null
+}
