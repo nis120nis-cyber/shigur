@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>מעמקים</title>
-<meta name="claude:search" content="Hebrew daily trivia game called מעמקים (Depths). Seven questions a day, each with many right answers; the rarer the answer, the deeper a brass-helmet diver sinks through painted sea scenes, meeting a clownfish, turtle, jellyfish, shark, octopus, anglerfish and treasure chest. Thirty seconds of air per question, a daily calendar, streaks, and friend codes to compare results. A rare-answer game in the spirit of Pointless.">
+<meta name="claude:search" content="Hebrew daily trivia game called מעמקים (Depths). Seven questions a day, each with many right answers; the rarer the answer, the deeper a brass-helmet diver sinks through painted sea scenes, meeting a clownfish, turtle, jellyfish, shark, octopus, anglerfish and treasure chest. Thirty seconds of air per question, a daily calendar, streaks, and groups to compare results. A rare-answer game in the spirit of Pointless.">
 <meta name="description" content="משחק יומי בעברית: 7 שאלות, 30 שניות לכל אחת, והתשובה הכי נדירה צוללת הכי עמוק.">
 <meta property="og:title" content="מעמקים · משחק יומי"><meta property="og:description" content="7 שאלות ביום. כמה עמוק תצללו?"><meta property="og:image" content="https://maamakim.nis120nis.workers.dev/art/share.jpg"><meta name="theme-color" content="#0d4a78">
 <link rel="icon" href="/art/icon.png"><link rel="apple-touch-icon" href="/art/icon.png">
@@ -79,6 +79,10 @@ input::placeholder{color:#766a52}
 .way{position:relative;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));height:34px;margin-top:8px;border-radius:17px;background:#0d4a78;overflow:hidden;border:2px solid #a8701f}.way i{position:absolute;inset-block:0;right:0;background:linear-gradient(#37b9c4,#1b7f95);transition:width 1s}.way span{position:relative;display:grid;place-items:center;opacity:.38}.way .on{opacity:1}.way img{height:24px;max-width:90%;object-fit:contain}.wt{font-size:14px;color:var(--mute);margin-top:3px}
 .mon{display:flex;justify-content:space-between;align-items:center}.mon button{min-height:44px;font-size:15px}.mon button:disabled{opacity:.4}
 .cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-top:12px;text-align:center}.cal em{font-style:normal;font-size:14px;color:var(--mute)}.cal span{min-height:46px;border-radius:10px;padding-top:3px;font-size:14px;line-height:1.25}.cal b{display:block;font-size:15px}.cal .did{background:#1c5a74;color:#fff4dc}.cal .now{outline:3px solid #d93f14;outline-offset:-1px}
+.btn{display:grid;place-items:center;text-align:center;flex:1 1 130px;min-height:50px;border:3px solid transparent;border-radius:16px;padding:8px 14px;font-weight:800;font-size:19px;text-decoration:none;color:#fff;background:linear-gradient(#ff8350,#d93f14) padding-box,var(--brass) border-box;box-shadow:0 4px 0 #3b2408,0 8px 14px #0004;text-shadow:0 2px 0 #8c2405}
+button:disabled{opacity:.55}button.txt{background:none;box-shadow:none;color:var(--ink);text-decoration:underline;text-underline-offset:4px;font-size:15px}
+.grp{margin-top:14px}h3{font:400 22px/1.2 "Suez One",serif;margin:0}.grp .rows{margin-top:6px}.grp .rows b{font-weight:800}.grp i{font-style:normal;display:inline-block;width:24px;color:#c23a10;font-weight:800}.grp .me{background:#1c5a7418;border-radius:8px;padding-inline:6px}
+.cd{font:400 40px/1.2 "Suez One",serif;text-align:center;color:#c23a10;letter-spacing:2px}
 .rev{margin-top:10px;border-top:2px solid var(--line);padding-top:8px}
 .prof{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));height:250px;margin:12px 0 6px;padding:0 4px;border-radius:16px;border:3px solid #a8701f;background-size:cover;background-position:center 30%;color:#fff;overflow:hidden}
 .prof div{display:flex;flex-direction:column;align-items:center;font-weight:800;font-size:16px;text-shadow:0 1px 4px #000,0 0 2px #000}
@@ -100,7 +104,7 @@ dialog input,dialog textarea{display:block;width:100%;min-height:48px;padding:8p
   <h1 class="out">מעמקים</h1>
   <p class="tag out">7 שאלות, 30 שניות, והתשובה הכי נדירה מנצחת</p>
   <p class="day out" id="day"></p><p id="streak" class="out"></p>
-  <div class="acts"><button class="go" id="start">לצלילה של היום</button><button id="bHow">איך משחקים</button><button id="bCal">היומן</button><button id="bFr">החברים שלי</button></div>
+  <div class="acts"><button class="go" id="start">לצלילה של היום</button><button id="bHow">איך משחקים</button><button id="bCal">היומן</button><button id="bFr">הקבוצות שלי</button></div>
 </section>
 <section id="play" class="slate" hidden>
   <div class="hud"><span id="hN"></span><span id="hC"></span><span>ניקוד <b id="hT"></b></span></div><div id="way"></div>
@@ -199,27 +203,40 @@ const settle=(r,quiet)=>{hud();const q=g.qs[g.i];$('f').hidden=true;$('air').sty
  if(!reduce&&!quiet&&r.d){const t0=performance.now(),el=$('cnt');(function f(t){const k=Math.min(1,Math.max(0,(t-t0)/1200));el.textContent=Math.round(r.d*k);if(k<1&&el.isConnected)requestAnimationFrame(f);else el.textContent=r.d})(t0)}
  $('nx').onclick=()=>{if(g.i<6){g.i++;ask()}else finish()};$('nx').focus({preventScroll:true})};
 /* ---------- סיכום ---------- */
-const code=()=>{const b=btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify([g.day,LS.get('name','')||'חבר',g.out.map(o=>o.d)]))));return'MK-'+b.replace(/\+/g,'-').replace(/\//g,'_').replace(/=/g,'')};
-const parse=t=>{try{const m=t.match(/MK-([\w-]+)/)[1].replace(/-/g,'+').replace(/_/g,'/'),[d,n,o]=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(m),c=>c.charCodeAt(0))));if(Number.isInteger(d)&&Array.isArray(o)&&o.length===7&&o.every(x=>x===0||NAME[x]))return{d,n:String(n).slice(0,20),t:o.reduce((a,b)=>a+b,0)}}catch{}};
-const own=()=>!/claude/.test(location.hostname)&&/^http/.test(location.protocol);
 const EMO={0:'⬛',10:'🐠',15:'🐙',20:'🐢',30:'🪼',60:'🦈',85:'🐡',100:'💰'};
-const shareText=()=>{const c=code();return`מעמקים #${g.day}\n${total(g.out)} נקודות מתוך 700\n${g.out.map(o=>EMO[o.d]).join('')}\nהקוד שלי: ${c}`+(own()?`\n${location.origin+location.pathname}#${c}`:'')};
-const board=d=>{const me=LS.get('g2'),l=LS.get('friends',[]).filter(f=>f.d===d).map(f=>({...f}));if(me?.day===d&&me.st==='done')l.push({n:LS.get('name','')?LS.get('name','')+' (אני)':'אני',t:total(me.out)});l.sort((a,b)=>b.t-a.t);return l.map(f=>`<li><span>${esc(f.n)}</span><b>${f.t} נק׳</b></li>`).join('')};
+const shareText=()=>`מעמקים #${g.day}\n${total(g.out)} נקודות מתוך 700\n${g.out.map(o=>EMO[o.d]).join('')}\n${location.origin}`;
+/* ---------- קבוצות ---------- */
+let PID=LS.get('pid',null);if(!PID){PID=[...crypto.getRandomValues(new Uint8Array(16))].map(b=>b.toString(16).padStart(2,'0')).join('');LS.set('pid',PID)}
+const api=async(n,b={})=>{let r;try{r=await fetch('/api/'+n,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({...b,pid:PID})})}catch{throw Error('אין חיבור לאינטרנט')}const j=await r.json().catch(()=>({error:'השרת לא זמין כרגע'}));if(!r.ok)throw Error(j.error);return j};
+/* שולח את התוצאה של היום. אם זה נכשל, ננסה שוב בפתיחה הבאה של הקבוצות */
+const send=async()=>{const s=LS.get('g2');if(s?.st!=='done'||s.day<dayNo()-1)return;const k=s.day+':'+total(s.out);if(LS.get('sent')===k)return;await api('score',{day:s.day,points:s.out.map(o=>o.d)});LS.set('sent',k)};
+const code8=c=>c.slice(0,4)+' '+c.slice(4);
+const boards=(gs,act)=>gs.map(x=>`<div class="grp"><h3>${esc(x.name)}</h3><ol class="rows">${x.members.map((m,i)=>`<li class="${m.me?'me':''}"><span>${m.total==null?'':`<i>${i+1}</i>`}${esc(m.name)}${m.me?' (אני)':''}</span><b>${m.total==null?'עוד לא שיחק':m.total+' נק׳'}</b></li>`).join('')}</ol>${act?`<div class="two"><button data-inv="${x.code}">הזמנת חברים</button><button class="txt" data-out="${x.code}">יציאה מהקבוצה</button></div>`:''}</div>`).join('');
+const busy=async(btn,fn)=>{btn.disabled=true;try{await fn()}catch(e){toast(e.message)}finally{btn.disabled=false}};
+const groups=async()=>{openD('<h2>הקבוצות שלי</h2><p id="gl" role="status">טוען…</p>');try{await send().catch(()=>{});drawG(await api('groups'))}catch(e){if($('gl'))$('gl').textContent=e.message}};
+const drawG=d=>{openD(`<h2>הקבוצות שלי</h2>${d.groups.length?boards(d.groups,1):'<p>קבוצה היא מקום להשוות את המשחק של היום: משפחה, חברים, כיתה או עבודה.</p>'}<div class="two"><button class="go" id="gn">קבוצה חדשה</button><button id="gj">הצטרפות עם קוד</button></div>`);
+ $('gn').onclick=newG;$('gj').onclick=()=>joinG();
+ $('dl').querySelectorAll('[data-inv]').forEach(b=>b.onclick=()=>invite(d.groups.find(x=>x.code===b.dataset.inv)));
+ $('dl').querySelectorAll('[data-out]').forEach(b=>b.onclick=()=>{if(b.dataset.sure)return busy(b,async()=>drawG(await api('leave',{code:b.dataset.out})));b.dataset.sure=1;b.textContent='לצאת? לחצו שוב'})};
+const meF=()=>`<label for="nm">איך יקראו לכם בקבוצה</label><input id="nm" maxlength="20" value="${esc(LS.get('name',''))}">`;
+const newG=()=>{openD(`<h2>קבוצה חדשה</h2><label for="gm">שם הקבוצה</label><input id="gm" maxlength="30" placeholder="למשל: כיתה ט׳2">${meF()}<div class="two"><button class="go" id="gc">יצירת הקבוצה</button></div>`);
+ $('gc').onclick=()=>busy($('gc'),async()=>{const name=$('gm').value.trim(),me=$('nm').value.trim();LS.set('name',me);const d=await api('create',{name,me});invite(d.groups.find(x=>x.code===d.code),1)})};
+const joinG=(c='')=>{openD(`<h2>הצטרפות לקבוצה</h2><p id="pk" role="status"></p><label for="gk">קוד הקבוצה</label><input id="gk" inputmode="numeric" maxlength="9" dir="ltr" placeholder="1234 5678" value="${esc(c)}">${meF()}<div class="two"><button class="go" id="gg">כניסה לקבוצה</button></div>`);
+ if(c)api('peek',{code:c}).then(p=>{if($('pk'))$('pk').textContent=`הוזמנתם אל „${p.name}”, עם ${p.n===1?'חבר אחד':p.n+' חברים'}.`}).catch(e=>{if($('pk'))$('pk').textContent=e.message});
+ $('gg').onclick=()=>busy($('gg'),async()=>{const me=$('nm').value.trim();LS.set('name',me);const d=await api('join',{code:$('gk').value,me});toast('נכנסתם לקבוצה');send().then(()=>api('groups')).then(drawG).catch(()=>drawG(d))})};
+const invite=(x,fresh)=>{const url=`${location.origin}/?g=${x.code}`,t=`בואו לשחק איתי מעמקים, בקבוצה „${x.name}”:\n${url}\nקוד הקבוצה: ${code8(x.code)}`;
+ openD(`<h2>${fresh?'הקבוצה מוכנה':'הזמנת חברים'}</h2><p>מי שנכנס מהקישור מצטרף אל „${esc(x.name)}”.</p><p class="cd" dir="ltr">${code8(x.code)}</p><div class="two"><a class="btn go" id="wa" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(t)}">שליחה בוואטסאפ</a><button id="cl">העתקת ההזמנה</button><button id="gb">לטבלה</button></div>`);
+ $('gb').onclick=groups;$('cl').onclick=async()=>{try{await navigator.clipboard.writeText(t);toast('ההזמנה הועתקה')}catch{toast('הקוד הוא '+code8(x.code))}}};
 const finish=old=>{if(!old){g.st='done';save();const s=LS.get('streak',{n:0,last:0});if(s.last!==g.day)LS.set('streak',{n:s.last===g.day-1?s.n+1:1,last:g.day});hist();beep(400,500,640,800)}
  const T=total(g.out);show('end');cam(T/7);
  $('end').innerHTML=`<div class="hud"><span>#${g.day}</span><span>השיא שלכם: <b>${LS.get('best',T)}</b></span></div><div class="depth"><span class="num">${T}</span><b>נקודות מתוך 700</b></div>${bar(T)}
  <div class="prof" style="background-image:linear-gradient(#0a7f9a66,#041733d9),url(${IMG.mid})">${g.out.map(o=>`<div><i style="height:${o.d*.7}%"></i>${o.d?pic(PIC[o.d]):''}<span>${o.d}</span></div>`).join('')}</div>
- <div class="two"><button class="go" id="eS">שיתוף התוצאה</button><button id="eF">החברים שלי</button><button id="eH">למסך הראשי</button></div>
+ <div class="two"><button class="go" id="eS">שיתוף התוצאה</button><button id="eF">הקבוצות שלי</button><button id="eH">למסך הראשי</button></div><div id="gp"></div>
  <ul class="rows">${g.out.map((o,i)=>`<li><span>${esc(o.n||'בלי תשובה')}<small>${esc(g.qs[i].t)}</small>${o.d<100?`<small>האוצר היה: ${esc(g.qs[i].top)}</small>`:''}</span><b>${o.d}</b></li>`).join('')}</ul>`;
- $('eH').onclick=home;$('eS').onclick=share;$('eF').onclick=friends};
+ $('eH').onclick=home;$('eS').onclick=share;$('eF').onclick=groups;send().then(()=>api('groups')).then(d=>{if($('gp'))$('gp').innerHTML=boards(d.groups)}).catch(()=>{})};
 const openD=h=>{$('dl').innerHTML=h+'<div class="two"><button id="dx">סגירה</button></div>';$('dl').scrollTop=0;$('dx').onclick=()=>$('dlg').close();if(!$('dlg').open)$('dlg').showModal()};
-const share=()=>{const draw=()=>{$('tx').value=shareText()};
- openD(`<h2>שיתוף התוצאה</h2><p>ההודעה לא מגלה תשובות. חבר שידביק אותה אצלו יראה אתכם בטבלה.</p><label for="nm">השם שלכם בטבלה</label><input id="nm" maxlength="20"><label for="tx">ההודעה</label><textarea id="tx" rows="6" readonly></textarea><div class="two"><button class="go" id="cp">העתקה</button></div>`);
- $('nm').value=LS.get('name','');$('nm').oninput=()=>{LS.set('name',$('nm').value.trim());draw()};draw();
- $('cp').onclick=async()=>{try{await navigator.clipboard.writeText($('tx').value);toast('הועתק. אפשר להדביק בוואטסאפ')}catch{$('tx').select();toast('סמנו והעתיקו את הטקסט')}}};
-const addF=t=>{const f=parse(t);if(!f)return toast('לא מצאנו קוד תקין בהודעה');const l=LS.get('friends',[]).filter(x=>!(x.d===f.d&&x.n===f.n)&&x.d>dayNo()-8);l.push(f);LS.set('friends',l);toast(f.n+' בטבלה');return f};
-const friends=()=>{const d=dayNo(),b=board(d);openD(`<h2>החברים של היום</h2>${b?`<ul class="rows">${b}</ul>`:'<p>הטבלה ריקה. הדביקו כאן הודעת תוצאה שקיבלתם מחבר.</p>'}<label for="fc">הודעה או קוד מחבר</label><input id="fc" placeholder="MK-..."><div class="two"><button class="go" id="fa">הוספה לטבלה</button></div>`);
- $('fa').onclick=()=>{const f=addF($('fc').value);if(f){if(f.d!==d)toast('הקוד הזה מיום אחר');friends()}}};
+const share=()=>{openD(`<h2>שיתוף התוצאה</h2><p>ההודעה לא מגלה תשובות.</p><textarea id="tx" rows="5" readonly aria-label="ההודעה"></textarea><div class="two"><a class="btn go" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(shareText())}">וואטסאפ</a><button id="cp">העתקה</button></div>`);$('tx').value=shareText();
+ $('cp').onclick=async()=>{try{await navigator.clipboard.writeText($('tx').value);toast('הועתק')}catch{$('tx').select();toast('סמנו והעתיקו את הטקסט')}}};
 const cal=(off=0)=>{const n=new Date(ilDay()),m=new Date(Date.UTC(n.getUTCFullYear(),n.getUTCMonth()+off,1)),h=LS.get('hist',{}),len=new Date(Date.UTC(m.getUTCFullYear(),m.getUTCMonth()+1,0)).getUTCDate(),today=dayNo();let c='';
  for(let i=0;i<m.getUTCDay();i++)c+='<span></span>';
  for(let i=1;i<=len;i++){const d=Math.round((m.getTime()-START)/864e5)+i,s=h[d];c+=`<span class="${s!=null?'did':''}${d===today?' now':''}">${i}${s!=null?`<b>${s}</b>`:''}</span>`}
@@ -228,12 +245,12 @@ const cal=(off=0)=>{const n=new Date(ilDay()),m=new Date(Date.UTC(n.getUTCFullYe
 /* ---------- חיבורים ---------- */
 $('f').onsubmit=e=>{e.preventDefault();const v=$('ans').value.trim();if(!v||g.st!=='ask')return;const o=find(g.qs[g.i],v);
  if(!o){g.tries.push(v.slice(0,40));save();$('msg').textContent=`„${v}” לא ברשימה כרגע. נסו שוב`;$('ans').select();beep(200);return}accept(o)};
-$('start').onclick=start;$('bCal').onclick=()=>cal();$('bFr').onclick=friends;
+$('start').onclick=start;$('bCal').onclick=()=>cal();$('bFr').onclick=groups;
 $('bSnd').onclick=()=>{snd=!snd;LS.set('snd',snd);home();beep(500)};
 $('bHow').onclick=()=>openD(`<h2>איך משחקים</h2><ul class="rows big"><li><b>7</b><span>שאלות ביום, אותן שאלות לכולם. לכל שאלה יש הרבה תשובות נכונות, ומחפשים את הנדירה ביותר.</span></li><li><b>30</b><span>שניות לכל שאלה. התשובה לא התקבלה? מנסים שוב כל עוד יש אוויר. התשובה הנכונה הראשונה סוגרת את הסבב.</span></li><li><b>100</b><span>נקודות לתשובת האוצר. מה שכולם חושבים עליו שווה רק 10.</span></li></ul><div class="lad">${LV.map((d,i)=>`<div>${pic(CR[i])}<b>${d}</b>${ZONE[i]}</div>`).join('')}</div><p style="margin-top:12px"><b>15 נקודות, זרועות התמנון:</b> תשובה שקשורה לשאלה אבל לא עונה עליה עד הסוף, כמו עגבנייה כשמבקשים פרי.</p><p>הניקוד נקבע מראש ושווה לכולם. משחק חדש נפתח בחצות, לפי שעון ישראל.</p>`);
 setInterval(()=>{if(!document.hidden&&g)bubbles(2)},3500);
 home();
-if(/^#MK-/.test(location.hash)){const f=addF(location.hash);if(f)friends();history.replaceState(null,'',location.pathname)}
+{const c=new URLSearchParams(location.search).get('g');if(/^\d{8}$/.test(c||'')){history.replaceState(null,'',location.pathname);joinG(code8(c))}}
 window.__t={ALL,find,daily,dayNo};
 }
 </script>
