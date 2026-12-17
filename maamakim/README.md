@@ -1,10 +1,10 @@
 # מעמקים
 
 משחק טריוויה יומי בעברית. 7 שאלות ביום, 30 שניות לשאלה, והתשובה הכי נדירה שווה 100.
-אתר סטטי בלי שלב בנייה: `public/index.html` הוא המשחק, `public/questions.js` הוא מאגר השאלות.
+בלי שלב בנייה: `public/index.html` הוא המשחק, `public/questions.js` הוא מאגר השאלות, ו-`src/index.js` הוא שרת הקבוצות (Cloudflare D1, נוצר לבד בהעלאה הראשונה).
 
 ## העלאה לאוויר (פעם אחת)
-Cloudflare ← Workers & Pages ← Create ← Import a repository ← `shigur`, עם **Root directory**: `maamakim`, Build command ריק, Deploy command: `npx wrangler deploy`.
+Cloudflare ← Workers & Pages ← Create ← Import a repository ← `shigur`, Project name: `maamakim`, Build command ריק, Deploy command: `cd maamakim && npx wrangler deploy`.
 מאז כל שינוי ב-main עולה לבד.
 
 ## הוספת שאלות
