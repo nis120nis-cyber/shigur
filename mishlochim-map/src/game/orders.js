@@ -1,4 +1,4 @@
-import { CONFIG } from '../config.js';
+import { CONFIG, VEHICLES } from '../config.js';
 import { W, FOOD, townAt, heStreet } from '../geo/osmService.js';
 import { osrmRoute } from '../geo/routingService.js';
 import { pickups, drops, reverse } from '../geo/dataProvider.js';
@@ -9,7 +9,7 @@ import { sfx } from './audio.js';
 export { FOOD };
 
 /* hooks מחברים את ההזמנות לממשק בלי תלות מעגלית */
-export const hooks = { render() {}, offer() {}, leg() {}, arrive() {}, leave() {}, paid() {}, end() {} };
+export const hooks = { render() {}, offer() {}, leg() {}, arrive() {}, walk() {}, leave() {}, paid() {}, end() {} };
 export const STEPS = ['אושר', 'במסעדה', 'בדרך ללקוח', 'מסירה'];
 export const PHASE = { to_pickup: 0, at_pickup: 1, to_drop: 2, deliver: 3 };
 export const stop = () => G.active?.stops[G.active.at] || null;
@@ -33,7 +33,7 @@ async function resolveStop(src, wp, type) {
 }
 
 let seq = 0;
-const timeLimit = o => Math.round(o.dist / (veh().max * 0.45) + 40 + o.stops.length * 14);
+const timeLimit = o => Math.round(o.dist / (VEHICLES[G.vehicle].max * 0.45) + 40 + o.stops.length * 14);
 function pickNear(list) { const w = list.map(o => 1 / (o.d + 300) ** 2); let r = Math.random() * w.reduce((a, b) => a + b, 0); return list.find((o, i) => (r -= w[i]) <= 0) || list[0]; }
 export async function makeOffer() {
   if (G.making || G.offer || G.active) return; G.making = true; const token = G.token;
@@ -61,7 +61,7 @@ export async function acceptOffer() {
 }
 export function declineOffer() { if (G.offer?.busy) return; G.offer = null; G.nextOffer = G.t + 3; hooks.offer(); }
 function finish(good, why) { const o = G.active; G.active = null; G.near120 = false; setLeg(null); G.nextOffer = G.t + 4; hooks.leave(); if (!good) { G.stars.push(o.picked ? 1.5 : 2.5); sfx.fail(); toast(why, 'bad', 4200); } if (G.stars.length > 12) G.stars.shift(); hooks.leg(); if (G.shift <= 0) hooks.end(); }
-export const cancelOrder = () => { if (G.active) finish(false, 'המשלוח בוטל. הדירוג ירד מעט.'); };
+export const cancelOrder = () => { G.walk = null; if (G.active) finish(false, 'המשלוח בוטל. הדירוג ירד מעט.'); };
 /* how: 'intercom' או 'door'. מי שקרא את ההערה מקבל תוספת לטיפ. */
 export function deliver(how) {
   const o = G.active, s = stop(); if (!o || o.phase !== 'deliver') return; const n = o.stops.length - 1, frac = clamp(o.left / o.limit, 0, 1), read = s.note.want === how, base = o.pay / n * demand().mult, tip = (frac * 12 + o.warmth * 0.05) / n + (read ? 3 : 0), sum = Math.round(base + tip), star = clamp(3 + frac * 2 + (o.warmth - 50) / 80 + (read ? 0.2 : -0.4), 2.5, 5);

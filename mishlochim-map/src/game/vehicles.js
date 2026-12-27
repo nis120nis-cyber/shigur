@@ -6,13 +6,14 @@ import { R, remaining } from './route.js';
 import { alongLine } from '../map/overlayRenderer.js';
 import { clamp, damp, angDiff, bearingTo, dist, inBox, lerpPt, RAD, toast } from '../util.js';
 import { G, veh, raining } from './state.js';
+import { turbo } from './upgrades.js';
 import { sfx } from './audio.js';
 
 /* stick: כיוון ועוצמה מהג׳ויסטיק, כבר מתורגמים לכיוון על המפה.
    במבט מאחורי הנהג (wheel) הוא כידון: ימינה ושמאלה מסובבים, למטה בולם ונוסע אחורה */
 export const keys = { gas: 0, brake: 0, left: 0, right: 0 }, stick = { on: false, bearing: 0, power: 0, wheel: false, turn: 0, back: false };
 export const releaseKeys = () => { for (const k in keys) keys[k] = 0; stick.on = stick.back = false; stick.turn = 0; };
-export function boost() { if (G.mode !== 'ride' || G.boostCd > 0) return; G.boost = 1.8; G.boostCd = 6; G.horn = 1; sfx.horn(G.vehicle === 'moped'); }
+export function boost() { if (G.mode !== 'ride' || G.walk || G.boostCd > 0) return; const b = turbo(); G.boost = b.len; G.boostCd = b.wait; G.horn = 1; sfx.horn(G.vehicle === 'moped'); }
 export const manual = () => stick.on || keys.gas || keys.brake || keys.left || keys.right;
 
 export function topSpeed() { const v = veh(); let top = v.max * (G.boost > 0 ? 1.4 : 1) * (raining() ? 0.92 : 1) * (G.jam ? 1 - (1 - v.jam) * (G.jam === 2 ? 1.2 : 0.75) : 1); if (G.stopD < 70) top = Math.min(top, 5 + G.stopD * 0.24); // מאט לבד ליד היעד, כדי לא לפספס אותו

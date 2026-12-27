@@ -82,7 +82,7 @@ export function fitPoints(pts, pad = { top: 130, side: 56, bottom: 60 }) {
 /* מאחורי הנהג: המצלמה מסתובבת איתו, מתרחקת מעט במהירות, ומחזיקה אותו בחלק התחתון של השטח הפנוי */
 function chaseCamera(dt, rider) {
   const C = CAMERA.chase, h = el.clientHeight, lat = rider.pos[1], pace = clamp(Math.abs(rider.speed) / 34, 0, 1.2); if (view.fov !== C.fov) { view.fov = C.fov; api.setFov(C.fov); }
-  view.camZoom = damp(view.camZoom, view.chaseZoom + Math.log2(clamp(h / 620, 0.6, 1.4)) - pace * C.fast - (rider.boost > 0 ? C.boost : 0), 3, dt); view.pitch = damp(view.pitch, C.pitch + pace * 3, 3.5, dt); view.heading = (view.heading + angDiff(view.heading, rider.heading) * (1 - Math.exp(-4.2 * dt)) + 360) % 360;
+  view.camZoom = damp(view.camZoom, (rider.close ? 22.1 : view.chaseZoom) + Math.log2(clamp(h / 620, 0.6, 1.4)) - pace * C.fast - (rider.boost > 0 ? C.boost : 0), 3, dt); view.pitch = damp(view.pitch, rider.close ? 62 : C.pitch + pace * 3, 3.5, dt); view.heading = (view.heading + angDiff(view.heading, rider.heading) * (1 - Math.exp(-4.2 * dt)) + 360) % 360;
   view.lift = damp(view.lift ?? 0, cover.top + Math.max(80, h - cover.top - 20) * C.at - h / 2, 5, dt); const D = h / 2 / Math.tan(C.fov * Math.PI / 360), a = view.pitch * Math.PI / 180, m = mpp(view.camZoom, lat), px = view.lift * D / (D * Math.cos(a) + view.lift * Math.sin(a)); // מיקום על המסך ← מרחק על הקרקע
   view.center = move(move(rider.pos, view.heading, px * m), view.heading + 90, cover.right / 2 * m * (1 - px * Math.sin(a) / D)); api.setCamera({ center: view.center, zoom: view.camZoom, heading: view.heading, tilt: view.pitch }); return true;
 }

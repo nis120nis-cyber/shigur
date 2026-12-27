@@ -14,10 +14,11 @@ import { rebuildCollision, resetCollision, inBuilding } from './game/collision.j
 import { G, veh } from './game/state.js';
 import { R, setLeg } from './game/route.js';
 import { releaseKeys, keys, stick } from './game/vehicles.js';
+import { handoff, skipWalk } from './game/handoff.js';
 import { hooks, FOOD, cancelOrder, acceptOffer, deliver, stop } from './game/orders.js';
 import { startLoop, resetTicks, worldChanged, ui, step } from './game/gameLoop.js';
 import { initSheet, renderSheet, openTab, sheet, actions, loadingText } from './ui/bottomSheet.js';
-import { initHud, tickHud, renderOffer, showArrive, hideArrive, showPaid, showSummary, showSetup, drawCredit, on, closeSearch } from './ui/hud.js';
+import { initHud, tickHud, renderOffer, showArrive, hideArrive, showPaid, showSummary, showSetup, walkCard, openShop, drawCredit, on, closeSearch } from './ui/hud.js';
 import { $, bearingTo, dist, fetchJson, inBox, rand, toast } from './util.js';
 
 /* ---------- מפה ---------- */
@@ -37,7 +38,7 @@ let loadCtl = null;
 export async function startAt(p, label) {
   if (!inBox(p)) return toast('המקום הזה מחוץ לישראל', 'bad'); if (G.active) return toast('יש משלוח פעיל. אפשר לעבור מקום אחרי המסירה.');
   const token = ++G.token, alive = () => token === G.token; loadCtl?.abort(new Error('moved')); loadCtl = new AbortController(); const { signal } = loadCtl, back = G.onShift ? 'ride' : 'pick', old = [...G.pos];
-  Object.assign(G, { mode: 'loading', pos: [...p], speed: 0, offer: null, auto: false, near: null, street: '', temp: G.temp }); hooks.offer(); releaseKeys(); setLeg(null); openTab('map'); const fly = flyTo(p, { zoom: 16.6 }), say = t => alive() && loadingText(t);
+  Object.assign(G, { walk: null, mode: 'loading', pos: [...p], speed: 0, offer: null, auto: false, near: null, street: '', temp: G.temp }); hooks.offer(); releaseKeys(); setLeg(null); openTab('map'); const fly = flyTo(p, { zoom: 16.6 }), say = t => alive() && loadingText(t);
   const fail = msg => { if (!alive()) return; G.mode = back; G.pos = old; renderSheet(); toast(msg, 'bad', 6000); if (back === 'ride') { setFollow(true); resetStream(); } };
   try {
     const where = reverse(p).catch(() => null); clearWorld(); resetCollision(); resetTraffic(); refreshPins([]); await loadAdaptive(p, { alive, say, signal }); if (!alive()) return;
@@ -52,19 +53,19 @@ export async function startAt(p, label) {
 /* טמפרטורה אמיתית לתג הפינתי. אם השירות לא עונה, התג מציג רק ביקוש. */
 async function weather(p) { try { const j = await fetchJson(`${CONFIG.WEATHER}?latitude=${p[1].toFixed(2)}&longitude=${p[0].toFixed(2)}&current=temperature_2m`, { timeout: 8000 }); const t = j.current?.temperature_2m; G.temp = Number.isFinite(t) ? t : null; } catch { G.temp = null; } }
 function newShift(go = true) { Object.assign(G, { onShift: true, shift: CONFIG.SHIFT_SECONDS, money: 0, count: 0, tips: 0, stars: [], log: [], energy: 100, dist: 0, event: null, nextEvent: G.t + rand(60, 100), offer: null, active: null, nextOffer: G.t + 1.5 }); if (go) { G.mode = 'ride'; setFollow(true); openTab('map'); } }
-function endShift() { G.onShift = false; G.mode = 'summary'; G.offer = null; G.speed = 0; G.auto = false; releaseKeys(); hooks.offer(); renderSheet(); showSummary(); }
+function endShift() { G.walk = null; G.onShift = false; G.mode = 'summary'; G.offer = null; G.speed = 0; G.auto = false; releaseKeys(); hooks.offer(); renderSheet(); showSummary(); }
 function locate() { if (!navigator.geolocation) return toast('הדפדפן לא תומך במיקום'); toast('מאתר את המיקום שלך…', '', 2000); navigator.geolocation.getCurrentPosition(r => startAt([r.coords.longitude, r.coords.latitude]), () => toast('אין גישה למיקום. אפשר לחפש או להקיש על המפה.', 'bad', 4500), { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 }); }
 
 /* ---------- חיבורים ---------- */
 Object.assign(hooks, {
-  render: renderSheet, offer: renderOffer, arrive: showArrive, leave: hideArrive, paid: showPaid, end: endShift,
+  render: renderSheet, offer: renderOffer, arrive: showArrive, walk: walkCard, leave: hideArrive, paid: showPaid, end: endShift,
   leg(same) { if (!same && G.active) { sheet.tab = innerWidth < 900 ? 'map' : 'active'; sheet.open = sheet.tab !== 'map'; } // בטלפון נשאר לוח קטן, כדי שהמפה תישאר גדולה
     else if (!G.active && sheet.tab === 'active') { sheet.tab = 'map'; sheet.open = false; } renderSheet(); if (!same && G.mode === 'ride') setFollow(true); },
 });
-Object.assign(actions, { locate, cancel: cancelOrder, endShift() { if (G.active) toast('מסיימים קודם את המשלוח הפעיל'); else endShift(); } });
+Object.assign(actions, { locate, shop: openShop, cancel: cancelOrder, endShift() { if (G.active) toast('מסיימים קודם את המשלוח הפעיל'); else endShift(); } });
 Object.assign(on, { place: startAt, newShift, move() { G.mode = 'pick'; renderSheet(); flyTo(G.pos, { zoom: 13 }); }, vehicle: () => renderSheet(), provider: () => refreshGoogle(G.pos).then(() => G.mode === 'ride' && worldChanged()) });
-ui.tick = tickHud; ui.paused = () => $('garage').open;
+ui.tick = tickHud; ui.paused = () => $('garage').open || $('shop').open;
 
 initSheet(); initHud(); initOverlay($('overlay')); startLoop($('stage'));
 if (ENV.googleKey) boot('google'); else boot('maplibre');
-if (import.meta.env.DEV) window.__game = { G, W, R, view, keys, stick, cars, pins, startAt, step, acceptOffer, deliver, stop, inBuilding, camera, dist, veh, fitPoints };
+if (import.meta.env.DEV) window.__game = { G, W, R, view, keys, stick, cars, pins, startAt, step, acceptOffer, deliver, handoff, skipWalk, stop, inBuilding, camera, dist, veh, fitPoints };
