@@ -28,7 +28,7 @@ export const CONFIG = {
   RADII: [1500, 3500, 7000],
   MIN_PICKUPS: 4, MIN_DROPS: 6, TIER1_ENOUGH: 6, TAGGED_ENOUGH: 10,
   STREAM_AT: 0.65,
-  DETAIL_RADIUS: 650, DETAIL_STREAM_AT: 0.5,
+  DETAIL_RADIUS: 800, DETAIL_STREAM_AT: 0.5,
   OVERPASS_GAP: 2000, OVERPASS_TIMEOUT: 30000,
   OSRM_GAP: 1100, NOMINATIM_GAP: 1200, SUGGEST_DEBOUNCE: 420,
   CACHE_ZONES: 10, CACHE_BYTES: 3200000, CACHE_DAYS: 7,
@@ -52,9 +52,9 @@ export const GOOGLE = {
 
 /* מהירות במטר לשנייה. range הוא מטרים לסוללה או למכל מלא. */
 export const VEHICLES = {
-  bike: { name: 'אופניים חשמליים', note: 'זריזים ויציבים', icon: 'v-bike', max: 13, acc: 6, turn: 190, range: 9000, jam: 0.86, cool: 1, fuel: false, energy: 'סוללה', color: '#1A73E8' },
-  scooter: { name: 'קורקינט חשמלי', note: 'חד בפניות', icon: 'v-scooter', max: 11.5, acc: 7.5, turn: 240, range: 7000, jam: 0.82, cool: 1.08, fuel: false, energy: 'סוללה', color: '#00A7D6' },
-  moped: { name: 'קטנוע', note: 'מהיר, נתקע בפקקים', icon: 'v-moped', max: 18, acc: 7, turn: 155, range: 15000, jam: 0.5, cool: 0.9, fuel: true, energy: 'דלק', color: '#3B5BDB' },
+  bike: { name: 'אופניים חשמליים', note: 'זריזים ויציבים', icon: 'v-bike', max: 34, acc: 20, turn: 250, range: 24000, jam: 0.86, cool: 1, fuel: false, energy: 'סוללה', color: '#1A73E8' },
+  scooter: { name: 'קורקינט חשמלי', note: 'חד בפניות', icon: 'v-scooter', max: 30, acc: 24, turn: 300, range: 20000, jam: 0.82, cool: 1.08, fuel: false, energy: 'סוללה', color: '#00A7D6' },
+  moped: { name: 'קטנוע', note: 'מהיר, נתקע בפקקים', icon: 'v-moped', max: 44, acc: 22, turn: 215, range: 36000, jam: 0.5, cool: 0.9, fuel: true, energy: 'דלק', color: '#3B5BDB' },
 };
 
 /* צבעי הציור על המפה */
@@ -74,4 +74,4 @@ export const MAP_STYLE = {
   hybrid: { street: '#8E969E', streetEdge: '#F4F6F8', opacity: 0.72, main: '#B9BEC3', highway: '#FFE79A', highwayEdge: '#C9A227', label: '#FFFFFF', halo: '#1B2229' },
   clean: { land: '#F1F3F5', green: '#D3EBCF', water: '#A9D8EE', building: '#E1E5E9', street: '#FFFFFF', streetEdge: '#CDD3D9', opacity: 1, main: '#FFFFFF', highway: '#FFE08A', highwayEdge: '#DDB54A', label: '#2B343D', halo: '#FFFFFF' },
 };
-export const CAMERA = { ride: 17.6, fast: 16.7, min: 15, max: 19.2, tilt: 52 };
+export const CAMERA = { ride: 17.6, fast: 17.2, min: 15, max: 19.2, tilt: 52 };

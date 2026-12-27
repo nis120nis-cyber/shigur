@@ -86,11 +86,11 @@ export function updateCamera(dt, rider) {
     api.setCamera({ center: c, zoom: z, heading: (f.from.heading + angDiff(f.from.heading, f.to.heading) * k + 360) % 360, tilt: f.from.tilt + (f.to.tilt - f.from.tilt) * k }); if (f.t >= 1) { view.fly = null; f.done(); } return true;
   }
   if (!view.follow || !rider) return false;
-  const can = api.canTilt(), up = can && (view.headingUp || view.tilt), pace = clamp(Math.abs(rider.speed) / 18, 0, 1), before = [view.center[0], view.center[1], view.camZoom, view.heading, view.pitch];
+  const can = api.canTilt(), up = can && (view.headingUp || view.tilt), pace = clamp(Math.abs(rider.speed) / 34, 0, 1), before = [view.center[0], view.center[1], view.camZoom, view.heading, view.pitch];
   view.camZoom = damp(view.camZoom, view.zoom - (CAMERA.ride - CAMERA.fast) * pace, 1.5, dt); view.heading = (view.heading + angDiff(view.heading, up ? rider.heading : 0) * (1 - Math.exp(-2.6 * dt)) + 360) % 360; view.pitch = damp(view.pitch, can && view.tilt ? CAMERA.tilt : 0, 3, dt);
   // מקום הרוכב על המסך: מרכז השטח הפנוי, ובמבט ניווט נמוך יותר כדי לראות קדימה
   const h = el.clientHeight, free = Math.max(80, h - cover.top - 24), y = cover.top + free * (up ? 0.68 : 0.52), px = (y - h / 2) * (view.pitch > 5 ? 0.85 : 1), m = mpp(view.camZoom, rider.pos[1]), goal = move(move(rider.pos, view.heading, px * m), view.heading + 90, cover.right / 2 * m);
-  const far = dist(view.center, goal); view.center = far > 2500 ? goal : [damp(view.center[0], goal[0], 7, dt), damp(view.center[1], goal[1], 7, dt)];
+  const far = dist(view.center, goal); view.center = far > 2500 ? goal : [damp(view.center[0], goal[0], 10, dt), damp(view.center[1], goal[1], 10, dt)];
   const now = [view.center[0], view.center[1], view.camZoom, view.heading, view.pitch], still = Math.abs(now[0] - before[0]) + Math.abs(now[1] - before[1]) < 4e-8 && Math.abs(now[2] - before[2]) < 2e-4 && Math.abs(angDiff(now[3], before[3])) < 0.01 && Math.abs(now[4] - before[4]) < 0.01;
   if (still) return false; api.setCamera({ center: view.center, zoom: view.camZoom, heading: view.heading, tilt: view.pitch }); return true;
 }

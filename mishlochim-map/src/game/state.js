@@ -5,7 +5,7 @@ export const G = {
   token: 0, vehicle: store.get('vehicle', 'bike'), pos: [0, 0], heading: 0, speed: 0, steer: 0, lean: 0, boost: 0, boostCd: 0, horn: 0, energy: 100, dist: 0, auto: false,
   t: 0, shift: CONFIG.SHIFT_SECONDS, onShift: false, money: 0, count: 0, tips: 0, stars: [], log: [],
   event: null, nextEvent: 60, offer: null, active: null, making: false, nextOffer: 0, fails: 0, recent: [],
-  near: null, near120: false, street: '', town: '', jam: 0, station: null, charging: false, temp: null,
+  near: null, near120: false, stopD: Infinity, street: '', town: '', jam: 0, station: null, charging: false, temp: null,
 };
 if (!VEHICLES[G.vehicle]) G.vehicle = 'bike';
 export const veh = () => VEHICLES[G.vehicle];
