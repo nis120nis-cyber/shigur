@@ -8,6 +8,8 @@ import { G } from '../game/state.js';
 import { R } from '../game/route.js';
 import { alongLine } from './overlayRenderer.js';
 import { cars } from './traffic.js';
+import { createLife } from './life3d.js';
+import { fx } from '../game/fx.js';
 import { isDeep } from './mapController.js';
 import { bearingTo, clamp, dist, mLng, M_LAT, RAD } from '../util.js';
 
@@ -58,6 +60,7 @@ export function createRiderLayer(maplibregl, map) {
     const at = local(s.at, o), rd = local(s.snap || s.at, o), d = Math.hypot(at[0], at[1]), k = clamp(d / 90, 1, 9); column.scale.set(1.6 * k, 75 + d * 0.12, 1.6 * k); column.position.set(at[0], column.scale.y / 2, at[1]); hoop.position.set(rd[0], 0.08, rd[1]); hoop.scale.setScalar((5 + Math.sin(t * 4) * 0.8) * Math.min(k, 3));
   }
 
+  const world = createLife(scene, kit, local);
   // תנועה: אותם רכבים של המפה, כגופים תלת־ממדיים
   const N = 48, carBody = new T.InstancedMesh(box(1, 1, 1), mat(0xffffff, { roughness: 0.35 }), N), carTop = new T.InstancedMesh(box(1, 1, 1), mat(0x232b35, { roughness: 0.2 }), N), carTail = new T.InstancedMesh(box(1, 1, 1), new T.MeshBasicMaterial({ color: 0xff3a44 }), N), carWheels = new T.InstancedMesh(box(1, 1, 1), M.dark, N);
   const fleet = [carBody, carTop, carTail, carWheels]; for (const c of fleet) { c.frustumCulled = false; c.count = 0; scene.add(c); } const frame = new T.Matrix4(), part = new T.Matrix4(), tint = new T.Color(), e = new T.Euler(), q = new T.Quaternion(), v3 = new T.Vector3(), s3 = new T.Vector3();
@@ -96,14 +99,14 @@ export function createRiderLayer(maplibregl, map) {
       model.makeTranslation(mc.x, mc.y, 0).scale(v3.set(s, -s, s)).multiply(rx); camera.projectionMatrix.copy(proj.fromArray(args.defaultProjectionData.mainMatrix).multiply(model)); camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
       const key = JSON.stringify(gear.wear); if (key !== A.look) { A.look = key; kit.dress(look()); }
     const v = models[G.vehicle], walk = !!G.walk; v.body.visible = !walk; for (const k in models) models[k].g.visible = k === G.vehicle; rider.scale.setScalar(big);
-      yaw.rotation.y = -G.heading * RAD; roll.rotation.z = walk ? 0.13 : -G.lean * 0.42; roll.rotation.x = clamp(-A.acc * 0.006, -0.1, 0.1); roll.position.y = Math.abs(Math.sin(t * (6 + Math.min(pace, 14)))) * 0.02 * Math.min(1, pace / 4);
+      const flies = G.vehicle === 'drone'; yaw.rotation.y = -G.heading * RAD; rider.position.y = fx.alt; shadow.position.y = 0.02 - fx.alt / big; shadow.scale.setScalar(1 + Math.min(fx.alt, 12) * 0.05); ribbon.position.y = flies ? Math.max(0, fx.alt - 2.5) : 0; v.tick?.(t); roll.rotation.z = walk ? 0.13 : -G.lean * 0.42; roll.rotation.x = clamp(-A.acc * 0.006, -0.1, 0.1) + (flies ? -Math.min(0.32, pace * 0.008) : clamp(fx.vy * 0.045, -0.25, 0.4)); roll.position.y = Math.abs(Math.sin(t * (6 + Math.min(pace, 14)))) * 0.02 * Math.min(1, pace / 4);
       for (const w of v.wheels) w.rotation.x = -G.dist / w.userData.R / 1.85; v.pedal?.(-A.pedal);
       flame.visible = A.turbo > 0.03; flame.scale.set(1, 1, A.turbo * (0.85 + Math.sin(t * 50) * 0.15) + 0.01);
       arrow.visible = !walk && !!G.active && !!R.coords && R.len - R.s > 30; if (arrow.visible) { arrow.rotation.y = -bearingTo(o, alongLine(R.coords, R.cum, Math.min(R.len, R.s + 26)).at) * RAD; arrow.position.y = 2.55 + Math.sin(t * 3) * 0.07; }
-      placeRibbon(o, t, 1.05 * 2 ** (far * 0.55)); placeTarget(o, t); if (walk) ribbon.visible = beam.visible = false; placeWalk(o); placeCars(o, clamp(big / 1.85, 1, 1.35));
+      placeRibbon(o, t, 1.05 * 2 ** (far * 0.55)); placeTarget(o, t); if (walk) ribbon.visible = beam.visible = false; placeWalk(o); world.update(o, dt); placeCars(o, clamp(big / 1.85, 1, 1.35));
       renderer.resetState(); renderer.setViewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
       // מעבר ראשון: צללית תכלת כשבניין מסתיר את הנהג
-      const hidden = [hemi, sun, ...fleet, arrow, flame, shadow, ribbon, beam, foot, doorBox], was = hidden.map(h => h.visible); hidden.forEach(h => { h.visible = false; }); scene.overrideMaterial = ghost; renderer.render(scene, camera); scene.overrideMaterial = null; hidden.forEach((h, i) => { h.visible = was[i]; });
+      const hidden = [hemi, sun, ...fleet, arrow, flame, shadow, ribbon, beam, foot, doorBox, world.root], was = hidden.map(h => h.visible); hidden.forEach(h => { h.visible = false; }); scene.overrideMaterial = ghost; renderer.render(scene, camera); scene.overrideMaterial = null; hidden.forEach((h, i) => { h.visible = was[i]; });
       renderer.render(scene, camera); renderer.resetState();
     },
   };

@@ -51,13 +51,14 @@ function buildStyle(layer, lang, abroad) {
 export async function createMapLibre(el, { center, zoom, layer, lang }) {
   const now = { layer, lang, abroad: false };
   const map = new maplibregl.Map({ container: el, style: buildStyle(layer, lang), center, zoom: zoom - 1, attributionControl: false, maxPitch: 75, maxZoom: 21.5, canvasContextAttributes: { antialias: true }, minZoom: 1, fadeDuration: 120, dragRotate: true, keyboard: false });
+  map.setCenterClampedToGround(false); // המצלמה עולה עם הרחפן
   map.on('error', e => console.warn('map', e.error?.message || e));
   const restyle = () => map.setStyle(buildStyle(now.layer, now.lang, now.abroad), { diff: false });
   await new Promise((ok, no) => { const t = setTimeout(() => (map.isStyleLoaded() ? ok() : no(new Error('map timeout'))), 20000); map.once('load', () => { clearTimeout(t); ok(); }); });
   const rider = () => { if (!map.getLayer('rider-3d')) map.addLayer(createRiderLayer(maplibregl, map)); }; rider(); map.on('style.load', rider);
   return {
     kind: 'maplibre', chase: on => map.getLayer('buildings') && map.setLayoutProperty('buildings', 'visibility', on ? 'visible' : 'none'), repaint: () => map.triggerRepaint(), setFov: f => map.setVerticalFieldOfView(f), canTilt: () => true, hasHybrid: hasSatellite(),
-    setCamera: c => map.jumpTo({ center: c.center, zoom: c.zoom - 1, bearing: c.heading, pitch: c.tilt }),
+    setCamera: c => map.jumpTo({ center: c.center, zoom: c.zoom - 1, bearing: c.heading, pitch: c.tilt, elevation: c.rise || 0 }),
     getCamera: () => { const c = map.getCenter(); return { center: [c.lng, c.lat], zoom: map.getZoom() + 1, heading: (map.getBearing() + 360) % 360, tilt: map.getPitch() }; },
     project: p => { const q = map.project(p); return [q.x, q.y]; },
     setLayer: l => { if (l !== now.layer) { now.layer = l; restyle(); } }, setLabels: l => { if (l !== now.lang) { now.lang = l; restyle(); } return true; },

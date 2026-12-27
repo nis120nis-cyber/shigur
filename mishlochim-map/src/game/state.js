@@ -1,5 +1,5 @@
 import { CONFIG, VEHICLES } from '../config.js';
-import { gear, tuned } from './upgrades.js';
+import { gear, ownsCar, tuned } from './upgrades.js';
 import { store } from '../geo/cache.js';
 export const G = {
   mode: 'boot', // boot | pick | loading | ride | summary
@@ -8,8 +8,10 @@ export const G = {
   event: null, nextEvent: 60, offer: null, active: null, making: false, nextOffer: 0, fails: 0, recent: [],
   near: null, near120: false, stopD: Infinity, street: '', town: '', jam: 0, station: null, charging: false, temp: null, walk: null, // walk: המסירה ברגל, ראו handoff.js
 };
-if (!VEHICLES[G.vehicle]) G.vehicle = 'bike';
+if (!VEHICLES[G.vehicle] || !ownsCar(G.vehicle, VEHICLES[G.vehicle])) G.vehicle = 'bike';
 export const veh = () => tuned(VEHICLES[G.vehicle]);
+/* הרחפן: בלי כבישים, בלי קירות ובלי פקקים */
+export const flying = () => !!VEHICLES[G.vehicle].fly;
 export const purse = () => Math.max(0, Math.floor(stats.life - gear.spent));
 const today = () => new Date().toLocaleDateString('sv');
 export const stats = Object.assign({ life: 0, count: 0, best: 0, day: '', dayBest: 0 }, store.get('stats', {}));

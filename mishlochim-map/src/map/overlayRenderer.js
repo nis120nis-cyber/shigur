@@ -1,5 +1,7 @@
 /* שכבת הציור שמעל המפה: מסלול, תנועה, סיכות, הנקודה הכחולה, טבעות וגשם.
    בכל פריים מודדים ארבע נקודות דרך המפה ובונים מהן הומוגרפיה, כך שהציור צמוד גם בהטיה ובסיבוב. */
+import { life } from '../game/life.js';
+import { flying } from '../game/state.js';
 import { COLORS, ROUTE_STYLE, TRAFFIC, VEHICLES } from '../config.js';
 import { G } from '../game/state.js';
 import { W } from '../geo/osmService.js';
@@ -105,8 +107,13 @@ function drawStops(deep) {
 const wake = [];
 export function tickWake(dt) { for (const p of wake) p.life -= dt * 1.9; while (wake.length && wake[0].life <= 0) wake.shift(); if (G.boost > 0 && G.speed > 3) { const b = wake[wake.length - 1]; if (!b || dist(b.at, G.pos) > 1.4) wake.push({ at: [...G.pos], life: 1 }); } }
 function silhouette(kind, lean) { // מבט מלמעלה, חזית לכיוון ימין
-  const L = kind === 'moped' ? 23 : 21; x.lineCap = 'round'; x.strokeStyle = '#17202A'; x.lineWidth = kind === 'moped' ? 4.6 : 2.6; x.beginPath(); x.moveTo(-L / 2, 0); x.lineTo(L / 2, 0); x.stroke(); x.lineWidth = 2; x.beginPath(); x.moveTo(L * 0.3, -5.5); x.lineTo(L * 0.3, 5.5); x.stroke(); x.translate(0, lean * 3);
+  const L = ['moped', 'sport', 'tuktuk'].includes(kind) ? 23 : 21; x.lineCap = 'round'; x.strokeStyle = '#17202A'; x.lineWidth = kind === 'moped' ? 4.6 : 2.6; x.beginPath(); x.moveTo(-L / 2, 0); x.lineTo(L / 2, 0); x.stroke(); x.lineWidth = 2; x.beginPath(); x.moveTo(L * 0.3, -5.5); x.lineTo(L * 0.3, 5.5); x.stroke(); x.translate(0, lean * 3);
   x.fillStyle = '#FFFFFF'; pill(-3.5, -5.5, 8, 11, 4); x.fill(); x.fillStyle = COLORS.brand; pill(-10.5, -5, 8.5, 10, 2.2); x.fill(); x.strokeStyle = '#FFFFFF'; x.lineWidth = 1.2; x.stroke(); x.fillStyle = '#17202A'; x.beginPath(); x.arc(2.6, 0, 3.7, 0, 7); x.fill();
+}
+/* במבט מלמעלה: רמפות והשליח היריב */
+function drawExtras() {
+  if (G.mode !== 'ride') return; x.fillStyle = '#FF8A1F'; x.strokeStyle = '#FFFFFF'; x.lineWidth = 1.5; if (zoom > 16.4 && !flying()) for (const r of life.ramps) { const p = P(r.at); if (!on(p, 20)) continue; x.save(); x.translate(p[0], p[1]); x.rotate(screenAngle(r.at, r.dir)); x.beginPath(); x.moveTo(8, 0); x.lineTo(-6, -6); x.lineTo(-3, 0); x.lineTo(-6, 6); x.closePath(); x.fill(); x.stroke(); x.restore(); }
+  const r = G.active?.rival; if (!r?.go || r.done) return; const p = P(alongLine(r.coords, r.cum, r.s).at); if (!on(p, 20)) return; x.fillStyle = '#E5383B'; x.lineWidth = 3; x.beginPath(); x.arc(p[0], p[1], 10, 0, 7); x.fill(); x.stroke();
 }
 function drawRider() {
   if (G.mode !== 'ride' && G.mode !== 'loading') return; const p = P(G.pos); if (!on(p, 90)) return; const a = screenAngle(G.pos, G.heading), pace = clamp(Math.abs(G.speed) / 12, 0, 1), boost = G.boost > 0, color = boost ? COLORS.boost : VEHICLES[G.vehicle].color, sq = squash();
@@ -124,7 +131,7 @@ function drawRain() { if (G.event?.kind !== 'rain' || G.mode !== 'ride') return;
 export function drawOverlay() {
   if (!cv || !w) return; time = performance.now() / 1000; fresh.drawn = true; x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, w, h); if (!calibrate()) return;
   x.save(); x.beginPath(); x.rect(0, 0, w, h - 24); x.clip(); // 24 הפיקסלים התחתונים שמורים ללוגו ולקרדיטים של המפה
-  const deep = isDeep(zoom, tilt); if (!deep) { drawJams(); drawRoute(); drawTraffic(); } if (!G.walk) { drawPins(deep); drawStops(deep); } if (!deep) drawRider(); drawRain(); x.restore();
+  const deep = isDeep(zoom, tilt); if (!deep) { drawJams(); drawRoute(); drawTraffic(); } if (!G.walk) { drawPins(deep); drawStops(deep); } if (!deep) { drawExtras(); drawRider(); } drawRain(); x.restore();
 }
 /* נקודה לאורך קו, לשימוש בציור ובנהיגה האוטומטית */
 export const alongLine = (coords, cum, s) => { let i = 1; while (i < cum.length - 1 && cum[i] < s) i++; const l = cum[i] - cum[i - 1]; return { at: lerpPt(coords[i - 1], coords[i], l ? clamp((s - cum[i - 1]) / l, 0, 1) : 0), i }; };

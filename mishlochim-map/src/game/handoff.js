@@ -1,5 +1,5 @@
 /* המסירה עצמה: יורדים מכלי הרכב, הולכים לדלת, מוסרים או מניחים, וחוזרים. רק במבט מאחורי הנהג. */
-import { G } from './state.js';
+import { G, flying } from './state.js';
 import { deliver, hooks, stop } from './orders.js';
 import { inBuilding, wallHit } from './collision.js';
 import { manual, releaseKeys } from './vehicles.js';
@@ -14,7 +14,7 @@ function shotAngle(face, pts) {
   return (face + best.off + 360) % 360;
 }
 export function handoff(how) {
-  const s = stop(); if (!s || G.active.phase !== 'deliver' || G.walk) return; if (!view.chase) return deliver(how);
+  const s = stop(); if (!s || G.active.phase !== 'deliver' || G.walk) return; if (!view.chase || flying()) return deliver(how);
   const toward = dist(G.pos, s.at) > 1 ? bearingTo(G.pos, s.at) : (G.heading + 90) % 360, side = angDiff(G.heading, toward) < 0 ? -90 : 90, from = move(G.pos, G.heading + side, 1.3);
   const hit = wallHit(G.pos, toward, Math.min(34, dist(G.pos, s.at) + 12)), wall = hit ? hit.pos : move(G.pos, toward, clamp(dist(G.pos, s.at), 7, 14)), normal = hit ? hit.normal : (toward + 180) % 360, door = move(wall, normal, 0.45), to = move(door, normal, 2.1), len = dist(from, to);
   releaseKeys(); setFollow(true); G.speed = 0; G.boost = 0; hooks.walk();

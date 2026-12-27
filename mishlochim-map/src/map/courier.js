@@ -72,6 +72,37 @@ export function createCourier() {
       for (const s of [-1, 1]) { joint(b, V(0.1 * s, 0.92, 0.2), V(0.17 * s, 0.84, -0.22), V(0.14 * s, 0.44, -0.14), 0.08, M.jeans); add(b, box(0.1, 0.09, 0.27), M.white, 0.14 * s, 0.42, -0.2); }
       return { wheels: w, lamp: V(0, 1.0, -0.58) };
     },
+    sport(g, b) {
+      const w = [wheel(g, -0.72, 0.31, 0.075, 3), wheel(g, 0.66, 0.32, 0.1, 3)];
+      const belly = add(g, new T.CapsuleGeometry(0.2, 0.62, 6, 14), M.body, 0, 0.55, 0); belly.rotation.x = Math.PI / 2; const nose = add(g, new T.ConeGeometry(0.24, 0.62, 14), M.body, 0, 0.86, -0.72); nose.rotation.x = -Math.PI / 2 - 0.25; nose.scale.x = 0.85;
+      const tank = add(g, new T.SphereGeometry(0.22, 14, 10), M.body, 0, 0.9, -0.16); tank.scale.set(0.85, 0.75, 1.35); const tail = add(g, new T.ConeGeometry(0.15, 0.62, 10), M.body, 0, 0.94, 0.68); tail.rotation.x = Math.PI / 2 + 0.3; add(g, box(0.25, 0.08, 0.5), M.dark, 0, 0.88, 0.32);
+      const glass = add(g, box(0.26, 0.24, 0.02), M.dark, 0, 1.08, -0.6); glass.rotation.x = -0.85; tube(g, V(0, 0.86, -0.48), V(0, 0.31, -0.72), 0.045, M.grey); tube(g, V(0, 0.42, 0.1), V(0, 0.32, 0.66), 0.045, M.grey); tube(g, V(0.17, 0.36, 0.2), V(0.2, 0.52, 0.8), 0.055, M.grey);
+      for (const s of [-1, 1]) add(g, new T.SphereGeometry(0.05, 10, 8), M.lamp, 0.08 * s, 0.86, -0.92); add(g, box(0.18, 0.05, 0.04), M.red, 0, 0.97, 0.92); tube(g, V(-0.29, 0.98, -0.42), V(0.29, 0.98, -0.42), 0.02, M.dark);
+      torso(b, V(0, 0.98, 0.3), V(0, 1.38, -0.12), V(-0.27, 1.0, -0.42), V(0.27, 1.0, -0.42)); for (const s of [-1, 1]) { joint(b, V(0.12 * s, 0.98, 0.28), V(0.22 * s, 0.76, -0.12), V(0.19 * s, 0.42, 0.2), 0.08, M.jeans); add(b, box(0.1, 0.09, 0.26), M.white, 0.19 * s, 0.39, 0.14); }
+      return { wheels: w, lamp: V(0, 0.86, -0.95) };
+    },
+    tuktuk(g, b) {
+      const w = [wheel(g, -0.88, 0.24, 0.07, 3), wheel(g, 0.72, 0.24, 0.08, 3), wheel(g, 0.72, 0.24, 0.08, 3)]; w[1].position.x = -0.5; w[2].position.x = 0.5;
+      add(g, box(1.06, 0.12, 1.7), M.dark, 0, 0.36, 0.15); add(g, box(1.1, 0.34, 0.72), M.body, 0, 0.56, 0.68); add(g, box(1.02, 0.78, 0.68), M.bag, 0, 1.12, 0.7); add(g, box(1.06, 0.07, 0.72), M.bagD, 0, 1.53, 0.7); add(g, box(0.7, 0.16, 0.02), M.white, 0, 1.18, 1.05); add(g, box(0.4, 0.06, 0.02), M.red, 0, 0.62, 1.05);
+      const front = add(g, box(0.82, 0.62, 0.12), M.body, 0, 0.72, -0.72); front.rotation.x = 0.2; const wind = add(g, box(0.78, 0.5, 0.03), new T.MeshStandardMaterial({ color: 0x9fd4e6, transparent: true, opacity: 0.45 }), 0, 1.28, -0.62); wind.rotation.x = 0.14; add(g, new T.SphereGeometry(0.1, 12, 10), M.lamp, 0, 0.78, -0.83); add(g, box(0.22, 0.1, 0.34), M.body, 0, 0.52, -0.9);
+      add(g, box(1.12, 0.07, 1.86), M.body, 0, 1.92, 0.12); for (const s of [-1, 1]) { tube(g, V(0.48 * s, 1.02, -0.66), V(0.5 * s, 1.9, -0.6), 0.028, M.dark); tube(g, V(0.5 * s, 1.5, 0.98), V(0.5 * s, 1.9, 0.98), 0.028, M.dark); } add(g, box(0.6, 0.12, 0.34), M.dark, 0, 0.72, 0.16); tube(g, V(-0.27, 1.0, -0.42), V(0.27, 1.0, -0.42), 0.02, M.dark);
+      const hip = V(0, 0.8, 0.16), neck = V(0, 1.36, 0.1), c = add(b, new T.CapsuleGeometry(0.17, 0.32, 6, 14), M.cloth, 0, 1.08, 0.13); c.scale.set(1.15, 1, 0.8); add(b, new T.SphereGeometry(0.125, 16, 12), M.skin, 0, neck.y + 0.16, neck.z); const h = add(b, new T.SphereGeometry(0.165, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.58), M.helm, 0, neck.y + 0.18, neck.z); h.scale.z = 1.12;
+      for (const s of [-1, 1]) { joint(b, V(0.2 * s, 1.3, 0.1), V(0.3 * s, 1.08, -0.12), V(0.25 * s, 1.02, -0.4), 0.052, M.cloth); joint(b, V(0.1 * s, hip.y, 0.14), V(0.14 * s, 0.82, -0.26), V(0.13 * s, 0.46, -0.32), 0.08, M.jeans); }
+      return { wheels: w, lamp: V(0, 0.78, -0.86) };
+    },
+    hover(g, b) {
+      const glow = new T.MeshBasicMaterial({ color: 0x8f6bff, transparent: true, opacity: 0.75 }); const deck = add(g, new T.CapsuleGeometry(0.3, 1.0, 6, 16), M.body, 0, 0.52, 0); deck.rotation.x = Math.PI / 2; deck.scale.set(1, 1, 0.26); add(g, box(0.42, 0.02, 1.1), M.dark, 0, 0.605, 0);
+      const rings = [-0.48, 0.48].map(z => { const r = add(g, new T.TorusGeometry(0.24, 0.045, 8, 26), glow, 0, 0.4, z); r.rotation.x = Math.PI / 2; const cone = add(g, new T.ConeGeometry(0.28, 0.42, 18, 1, true), new T.MeshBasicMaterial({ color: 0x8f6bff, transparent: true, opacity: 0.22, side: T.DoubleSide, depthWrite: false }), 0, 0.19, z); return [r, cone]; });
+      tube(g, V(0, 0.55, -0.56), V(0, 1.36, -0.42), 0.032, M.dark); tube(g, V(-0.27, 1.38, -0.41), V(0.27, 1.38, -0.41), 0.018, M.grey); add(g, new T.SphereGeometry(0.055, 10, 8), M.lamp, 0, 1.24, -0.48); add(g, box(0.24, 0.04, 0.03), M.red, 0, 0.54, 0.79);
+      torso(b, V(0, 1.36, 0.1), V(0, 1.94, 0.0), V(-0.24, 1.42, -0.38), V(0.24, 1.42, -0.38)); joint(b, V(-0.09, 1.38, 0.1), V(-0.12, 1.0, -0.06), V(-0.08, 0.66, -0.12), 0.075, M.jeans); joint(b, V(0.09, 1.38, 0.1), V(0.12, 1.0, 0.14), V(0.08, 0.66, 0.3), 0.075, M.jeans); add(b, box(0.1, 0.09, 0.26), M.white, -0.08, 0.65, -0.16); add(b, box(0.1, 0.09, 0.26), M.white, 0.08, 0.65, 0.26);
+      return { wheels: [], tick: t => { g.position.y = Math.sin(t * 2.4) * 0.05; for (const [r, c] of rings) { r.scale.setScalar(1 + Math.sin(t * 9) * 0.05); c.material.opacity = 0.18 + Math.sin(t * 14) * 0.06; } }, lamp: V(0, 1.24, -0.5) };
+    },
+    drone(g) {
+      const hub = add(g, new T.SphereGeometry(0.34, 18, 12), M.body, 0, 1.12, 0); hub.scale.set(1, 0.5, 1.25); add(g, box(0.4, 0.05, 0.5), M.dark, 0, 1.28, 0.02); add(g, new T.SphereGeometry(0.07, 10, 8), M.lamp, 0, 1.08, -0.42); add(g, box(0.22, 0.05, 0.03), M.red, 0, 1.1, 0.43);
+      const blade = new T.MeshBasicMaterial({ color: 0x9aa7b4, transparent: true, opacity: 0.3, side: T.DoubleSide, depthWrite: false }), rotors = []; for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { tube(g, V(0.2 * x, 1.14, 0.2 * z), V(0.78 * x, 1.24, 0.7 * z), 0.035, M.frame); add(g, new T.CylinderGeometry(0.07, 0.07, 0.16, 10), M.dark, 0.78 * x, 1.29, 0.7 * z); const r = new T.Group(); r.position.set(0.78 * x, 1.4, 0.7 * z); g.add(r); add(r, box(0.92, 0.015, 0.07), M.dark); const d = add(r, new T.CircleGeometry(0.48, 24), blade); d.rotation.x = -Math.PI / 2; rotors.push(r); add(g, new T.SphereGeometry(0.03, 8, 6), z < 0 ? M.lamp : M.red, 0.78 * x, 1.18, 0.7 * z); }
+      add(g, box(0.52, 0.42, 0.46), M.bag, 0, 0.68, 0); add(g, box(0.54, 0.05, 0.48), M.bagD, 0, 0.91, 0); add(g, box(0.36, 0.08, 0.012), M.white, 0, 0.7, 0.236); for (const s of [-1, 1]) { tube(g, V(0.3 * s, 1.0, 0), V(0.42 * s, 0.4, 0), 0.02, M.dark); tube(g, V(0.42 * s, 0.4, -0.4), V(0.42 * s, 0.4, 0.4), 0.022, M.dark); }
+      return { wheels: [], tick: t => { rotors.forEach((r, i) => { r.rotation.y = t * 42 * (i % 2 ? 1 : -1); }); }, lamp: V(0, 1.08, -0.5) };
+    },
   };
   const models = {}; for (const k of Object.keys(builders)) { const g = new T.Group(), body = new T.Group(); g.add(body); models[k] = { g, body, ...builders[k](g, body) }; }
 

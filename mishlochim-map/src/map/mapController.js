@@ -1,5 +1,6 @@
 /* המפה והמצלמה. Google Maps JavaScript API הוא המנוע הראשי, MapLibre הוא החלופה החופשית.
    שני המנועים חושפים את אותו ממשק קטן, ולכן שאר המשחק לא יודע מי מהם פועל. */
+import { fx } from '../game/fx.js';
 import { G } from '../game/state.js';
 import { CONFIG, ENV, CAMERA } from '../config.js';
 import { loadGoogle, onAuthFailure } from '../geo/googleMapsLoader.js';
@@ -71,7 +72,7 @@ export function zoomBy(d) { if (view.follow && view.chase) view.chaseZoom = clam
 const ease = t => t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2;
 export function flyTo(center, { zoom = 16, heading = 0, tilt = 0, ms } = {}) {
   setFollow(false); const from = api.getCamera(), km = dist(from.center, center) / 1000;
-  return new Promise(done => { view.fly?.done(); view.fly = { from, to: { center, zoom, heading, tilt }, t: 0, dur: (ms ?? clamp(700 + km * 14, 700, 1900)) / 1000, dip: clamp(Math.min(from.zoom, zoom) - (12.5 - Math.log2(Math.max(1, km))), 0, 8), done }; });
+  return new Promise(done => { view.fly?.done(); view.fly = { from, to: { center, zoom, heading, tilt }, t: 0, dur: (ms ?? (km > 300 && from.zoom > 9 ? 3200 : clamp(700 + km * 14, 700, 1900))) / 1000, dip: clamp(Math.min(from.zoom, zoom) - (12.5 - Math.log2(Math.max(1, km))), 0, km > 300 ? 14 : 8), done }; });
 }
 /* מציג את כל הנקודות בתוך החלק הפנוי של המסך */
 export function fitPoints(pts, pad = { top: 130, side: 56, bottom: 60 }) {
@@ -82,8 +83,8 @@ export function fitPoints(pts, pad = { top: 130, side: 56, bottom: 60 }) {
 function chaseCamera(dt, rider) {
   const C = CAMERA.chase, h = el.clientHeight, lat = rider.pos[1], pace = clamp(Math.abs(rider.speed) / 34, 0, 1.2); if (view.fov !== C.fov) { view.fov = C.fov; api.setFov(C.fov); }
   view.camZoom = damp(view.camZoom, (rider.close ? 22.1 : view.chaseZoom) + Math.log2(clamp(h / 620, 0.6, 1.4)) - pace * C.fast - (rider.boost > 0 ? C.boost : 0), 3, dt); view.pitch = damp(view.pitch, rider.close ? 62 : C.pitch + pace * 3, 3.5, dt); view.heading = (view.heading + angDiff(view.heading, rider.heading) * (1 - Math.exp(-4.2 * dt)) + 360) % 360;
-  view.lift = damp(view.lift ?? 0, cover.top + Math.max(80, h - cover.top - 20) * C.at - h / 2, 5, dt); const D = h / 2 / Math.tan(C.fov * Math.PI / 360), a = view.pitch * Math.PI / 180, m = mpp(view.camZoom, lat), px = view.lift * D / (D * Math.cos(a) + view.lift * Math.sin(a)); // מיקום על המסך ← מרחק על הקרקע
-  view.center = move(move(rider.pos, view.heading, px * m), view.heading + 90, cover.right / 2 * m * (1 - px * Math.sin(a) / D)); api.setCamera({ center: view.center, zoom: view.camZoom, heading: view.heading, tilt: view.pitch }); return true;
+  view.lift = damp(view.lift ?? 0, cover.top + Math.max(80, h - cover.top - 20) * C.at - h / 2, 5, dt); view.rise = damp(view.rise || 0, G.vehicle === 'drone' && !rider.close ? fx.alt : fx.alt * 0.45, 7, dt); const D = h / 2 / Math.tan(C.fov * Math.PI / 360), a = view.pitch * Math.PI / 180, m = mpp(view.camZoom, lat), px = view.lift * D / (D * Math.cos(a) + view.lift * Math.sin(a)); // מיקום על המסך ← מרחק על הקרקע
+  view.center = move(move(rider.pos, view.heading, px * m), view.heading + 90, cover.right / 2 * m * (1 - px * Math.sin(a) / D)); api.setCamera({ center: view.center, zoom: view.camZoom, heading: view.heading + Math.sin(performance.now() / 23) * fx.shake * 0.5, tilt: view.pitch, rise: view.rise }); return true;
 }
 /* האם מציירים עכשיו תלת־ממד: לא בהצצה למסלול ולא כשהמפה התרחקה */
 export const isDeep = (zoom, pitch) => view.chase && G.mode === 'ride' && pitch > 25 && zoom > 17.4;
