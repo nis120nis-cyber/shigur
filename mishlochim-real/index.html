@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#00C2E8">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>שליח על אמת: עיר מצולמת</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2300C2E8'/%3E%3Cpath d='M8 21h16M10 21l3-10h7l3 10' stroke='%23141920' stroke-width='3' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+<script>window.CESIUM_BASE_URL = '/cesium/';</script>
+</head>
+<body>
+<div id="scene" aria-label="עולם תלת־ממדי מצולם"></div>
+<canvas id="fx" aria-hidden="true"></canvas>
+<div id="creditBox"><div id="credits" dir="ltr"></div><small dir="ltr">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors, OSRM</small></div>
+
+<section class="modal" id="setup" aria-labelledby="suTitle" hidden><div class="box">
+  <h2 id="suTitle">חיבור לעיר המצולמת</h2>
+  <p id="suText">המשחק מציג צילום תלת־ממדי אמיתי של Google. בשביל זה צריך מפתח משלך, פעם אחת.</p>
+  <div class="why" id="suWhy" role="alert" hidden></div>
+  <form id="suForm">
+    <label for="suKey">מפתח Google או אסימון Cesium ion</label>
+    <input id="suKey" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" dir="ltr" placeholder="AIza… / eyJ…">
+    <label class="check"><input type="checkbox" id="suKeep"> <span>לזכור במכשיר הזה</span></label>
+    <button class="btn main wide" type="submit">התחברות</button>
+  </form>
+  <button class="btn wide" id="suRetry" hidden>ניסיון נוסף עם המפתח הקיים</button>
+  <details open><summary>הדרך הקלה: Cesium ion</summary><ol><li>נרשמים ב־<a href="https://ion.cesium.com/signup" target="_blank" rel="noopener" dir="ltr">ion.cesium.com</a>.</li><li>ב־<bdi>Asset Depot</bdi> מוסיפים את <bdi>Google Photorealistic 3D Tiles</bdi>.</li><li>ב־<bdi>Access Tokens</bdi> מעתיקים את האסימון ומדביקים כאן.</li></ol></details>
+  <details><summary>מפתח Google Maps Platform</summary><ol><li>ב־<a href="https://console.cloud.google.com/google/maps-apis" target="_blank" rel="noopener">Google Cloud</a> פותחים פרויקט עם חיוב פעיל.</li><li>מפעילים את <bdi>Map Tiles API</bdi>.</li><li>יוצרים מפתח, ומגבילים אותו ל־<bdi>Map Tiles API</bdi> ולכתובת האתר הזה.</li></ol></details>
+  <details><summary>למפתחים: קובץ <bdi>.env.local</bdi></summary><p>מעתיקים את <bdi>.env.example</bdi> ל־<bdi>.env.local</bdi>, ממלאים <bdi>VITE_GOOGLE_MAPS_API_KEY</bdi> או <bdi>VITE_CESIUM_ION_TOKEN</bdi>, ומפעילים מחדש את השרת.</p></details>
+  <p class="fine">המפתח נשמר בדפדפן שלך בלבד ונשלח רק ל־Google או ל־Cesium. בלי הסימון הוא נמחק כשסוגרים את הלשונית.</p>
+</div></section>
+<section id="start" aria-label="בחירת מקום לרכיבה" hidden>
+  <div class="panel">
+    <button class="btn small" id="backBtn" hidden>חזרה למשמרת</button>
+    <h1>שליח על אמת</h1>
+    <p class="lead">משלוחים בעיר מצולמת, בכל מקום בארץ.</p>
+    <form class="search" id="searchForm" role="search">
+      <input id="q" type="search" autocomplete="off" enterkeyhint="search" placeholder="עיר, יישוב, רחוב או מקום" aria-label="חיפוש עיר, יישוב, רחוב או מקום" aria-controls="results">
+      <button class="btn main" type="submit" aria-label="חיפוש"><svg class="i"><use href="#i-search"/></svg></button>
+    </form>
+    <p id="searchMsg" role="status"></p>
+    <ul id="results"></ul>
+    <div class="ways">
+      <button class="btn line wide" id="geoBtn"><svg class="i"><use href="#i-locate"/></svg>המיקום שלי</button>
+      <div class="maphint"><svg class="i"><use href="#i-pin"/></svg><span>או מתקרבים בגלובוס ומקישים על נקודה.</span></div>
+    </div>
+    <div class="field-title" id="vehTitle">על מה רוכבים?</div>
+    <div class="vehicles" id="vehicles" role="radiogroup" aria-labelledby="vehTitle"></div>
+    <div class="records" id="records"></div>
+    <button class="link" id="keyBtn">החלפת מפתח</button>
+  </div>
+</section>
+
+<div id="hud" hidden>
+  <div id="top">
+    <div class="stat"><b class="num" id="sMoney">0</b><small>הרווחתי</small></div>
+    <div class="stat"><b class="num" id="sCount">0</b><small>משלוחים</small></div>
+    <div class="stat"><b class="num" id="sTime">0:00</b><small>למשמרת</small></div>
+    <button class="stat" id="sEnergyBox" title="הצגת התחנה הקרובה"><b class="num" id="sEnergy">100%</b><small id="sEnergyL">סוללה</small></button>
+    <div class="stat"><b class="num" id="sRating">5.0</b><small>דירוג</small></div>
+    <div class="stat" id="sMultBox"><b class="num" id="sMult">1.0</b><small id="sMultL">מכפיל</small></div>
+  </div>
+  <div id="orders" aria-label="הזמנות"></div>
+  <div id="tools">
+    <button class="tool" id="bView" title="החלפת מבט (V)" aria-label="החלפת מבט"><svg class="i"><use href="#i-eye"/></svg></button>
+    <button class="tool" id="bDay" title="שעת היום (T)" aria-label="החלפת שעת היום"><svg class="i"><use id="dayIcon" href="#i-sun"/></svg></button>
+    <button class="tool" id="bTrees" title="עצים נוספים (G)" aria-label="עצים נוספים" aria-pressed="false"><svg class="i"><path d="M12 21v-6M12 15c-5 0-7-3-7-6s3-6 7-6 7 3 7 6-2 6-7 6z"/></svg></button>
+    <button class="tool" id="bQual" title="איכות תצוגה" aria-label="איכות תצוגה"><span id="qualTxt">בינוני</span></button>
+    <button class="tool" id="bMute" title="צליל (M)" aria-label="השתקת צלילים" aria-pressed="false"><svg class="i"><use href="#i-sound"/></svg></button>
+    <button class="tool" id="bMove" title="החלפת מקום" aria-label="החלפת מקום"><svg class="i"><use href="#i-pin"/></svg></button>
+    <button class="tool" id="bHelp" title="עזרה" aria-label="עזרה ומקשים"><svg class="i"><use href="#i-help"/></svg></button>
+    <button class="tool" id="bMenu" aria-label="תפריט" aria-expanded="false"><svg class="i"><path d="M5 7h14M5 12h14M5 17h14"/></svg></button>
+  </div>
+  <canvas id="radar" width="264" height="264" role="img" aria-label="מפה קטנה של הסביבה"></canvas>
+  <div id="notice" role="status" hidden></div>
+  <div id="speed"><b class="num" id="kmh">0</b><small>קמ״ש</small><div class="boost"><i id="boostBar"></i></div></div>
+  <div id="touch" aria-label="פקדי נהיגה">
+    <button id="tL" aria-label="שמאלה"><svg class="i"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <button id="tR" aria-label="ימינה"><svg class="i"><path d="M9 5l7 7-7 7"/></svg></button>
+    <button id="tGas">גז</button><button id="tBrake">בלם</button><button id="tBoost">טורבו</button>
+  </div>
+  <div id="bottom">
+    <div id="street" title="הרחוב הנוכחי"><svg class="i"><use href="#i-road"/></svg><span id="streetName">מאתר רחוב…</span></div>
+    <div id="target"><b id="tName">בחר הזמנה כדי להתחיל</b><small id="tAddr"></small></div>
+    <div id="nums"><div><b class="num" id="nDist">–</b><small>נשאר</small></div><div><b class="num" id="nTime">–</b><small>זמן</small></div></div>
+    <div id="warm"><span>חום האוכל</span><div class="bar"><i id="warmBar"></i></div><span class="num" id="warmTxt">–</span></div>
+  </div>
+</div>
+
+<div id="toasts" aria-live="polite"></div>
+
+<div class="modal" id="loading" hidden><div class="box" role="status"><div class="wheel"></div><h2 id="loadTitle">טוען את האזור</h2><p id="loadText"></p><div class="stack"><button class="btn wide" id="loadCancel">ביטול</button></div></div></div>
+
+<div class="modal" id="door" role="dialog" aria-modal="true" aria-labelledby="doorTitle" hidden><div class="box">
+  <h2 id="doorTitle"></h2><p>הקש את קוד הכניסה באינטרקום. מהירות מזכה בטיפ.</p>
+  <div class="code num" id="doorCode"></div><div class="dots" id="doorDots"><i></i><i></i><i></i></div>
+  <div class="pad" id="doorPad"></div>
+  <button class="btn wide" id="doorLeave">להשאיר ליד הדלת, בלי טיפ מהירות</button>
+</div></div>
+
+<div class="modal" id="summary" role="dialog" aria-modal="true" aria-labelledby="sumTitle" hidden><div class="box">
+  <h2 id="sumTitle">המשמרת הסתיימה</h2><p id="sumText"></p><div class="sum" id="sumGrid"></div>
+  <div class="stack"><button class="btn main wide" id="sumAgain">משמרת נוספת כאן</button><button class="btn wide" id="sumMove">החלף מיקום במפה</button></div>
+</div></div>
+
+<div class="modal" id="help" role="dialog" aria-modal="true" aria-labelledby="helpTitle" hidden><div class="box">
+  <h2 id="helpTitle">איך רוכבים</h2>
+  <div class="keys">
+    <kbd>W / ↑</kbd><span>גז</span><kbd>S / ↓</kbd><span>בלימה ורוורס</span><kbd>A D / ← →</kbd><span>היגוי</span><kbd>Space</kbd><span>טורבו קצר ופעמון או צופר</span>
+    <kbd>V</kbd><span>מבט קרוב, מבט רחוב, מבט על</span><kbd>T</kbd><span>צהריים, שקיעה, לילה</span><kbd>G</kbd><span>עצים נוספים בפארקים</span><kbd>M</kbd><span>השתקה</span>
+  </div>
+  <p>מקבלים הזמנה, אוספים מהעסק ומוסרים בכתובת לפני שהזמן או חום האוכל נגמרים. כדי לאסוף, למסור או להטעין צריך להאט ליד הנקודה.</p>
+  <p>פסים כתומים על הכביש הם פקקים. הקטנוע נתקע בהם יותר.</p>
+  <div class="stack"><button class="btn main wide" id="helpClose">ממשיכים לרכוב</button></div>
+</div></div>
+<div class="modal" id="status" role="alertdialog" aria-labelledby="stTitle" hidden><div class="box">
+  <h2 id="stTitle"></h2><p id="stText"></p>
+  <div class="stack"><button class="btn main wide" id="stRetry">ניסיון נוסף</button></div>
+</div></div>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></symbol>
+<symbol id="i-locate" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></symbol>
+<symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s7-6.2 7-11.5A7 7 0 005 9.500C5 14.800 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/></symbol>
+<symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.500-7 10-7 10 7 10 7-3.500 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+<symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.500 1.500M17.500 17.500L19 19M5 19l1.500-1.500M17.500 6.500L19 5"/></symbol>
+<symbol id="i-sunset" viewBox="0 0 24 24"><path d="M7 16a5 5 0 0110 0M2 16h2M20 16h2M5 9l1.500 1.500M19 9l-1.500 1.500M12 3v5M9.500 6L12 8.500 14.500 6M3 20h18"/></symbol>
+<symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.500A8.500 8.500 0 119.500 4 7 7 0 0020 14.500z"/></symbol>
+<symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4zM16.500 9a4 4 0 010 6M19 6.500a8 8 0 010 11"/></symbol>
+<symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.500 9.500a2.500 2.500 0 114 2c-1 .700-1.500 1.200-1.500 2.200M12 17h.01"/></symbol>
+<symbol id="i-road" viewBox="0 0 24 24"><path d="M8 3L4 21M16 3l4 18M12 4v3M12 11v3M12 18v3"/></symbol>
+<symbol id="v-bike" viewBox="0 0 44 30"><circle cx="9" cy="21" r="7"/><circle cx="35" cy="21" r="7"/><path d="M9 21l7-12h13l6 12M16 9l6 12h-13M22 21l7-12M28 5h5M29 9l-1-4M13 6h6"/></symbol>
+<symbol id="v-scooter" viewBox="0 0 44 30"><circle cx="10" cy="25" r="3.500"/><circle cx="35" cy="25" r="3.500"/><path d="M13.500 24h15l5-20M29 4h7"/></symbol>
+<symbol id="v-moped" viewBox="0 0 44 30"><circle cx="10" cy="23" r="5"/><circle cx="35" cy="23" r="5"/><path d="M15 23h11l5-14M27 6h6M31 9l4 9M5 17c1-4 4-6 8-6h9l3 8M8 11V4h9v7"/></symbol>
+</defs></svg>
+<noscript>המשחק צריך JavaScript.</noscript>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>
