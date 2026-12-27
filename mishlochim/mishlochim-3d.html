@@ -1,0 +1,1651 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#00C2E8">
+<title>שליח על אמת · משלוחים בתלת־ממד ברחובות אמיתיים</title>
+<style>
+:root{
+  --brand:#00C2E8; --brand-deep:#007E99; --brand-soft:#E3F7FC;
+  --ink:#141920; --ink-2:#55606E; --line:#E4E8ED; --card:#FFFFFF; --soft:#F4F6F8;
+  --good:#12834E; --good-soft:#E2F5EB; --warn:#A85800; --warn-soft:#FFF1DC; --bad:#C6283A; --bad-soft:#FDE8EA;
+  --r:16px; --r-s:10px; --shadow:0 6px 24px rgba(20,25,32,.16);
+  --font:'Rubik','Heebo','Segoe UI','Arial Hebrew',Arial,sans-serif;
+  --sat:env(safe-area-inset-top,0px); --sab:env(safe-area-inset-bottom,0px);
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#DCE9EF;color:var(--ink);font:400 15px/1.45 var(--font)}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;touch-action:manipulation}
+button:disabled{cursor:default;opacity:.55}
+:focus-visible{outline:3px solid var(--brand-deep);outline-offset:2px}
+[hidden]{display:none!important}
+h1,h2,h3,p{margin:0}
+.num{font-variant-numeric:tabular-nums;unicode-bidi:isolate}
+svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+#map{position:fixed;inset:0}
+#rain{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
+.maplibregl-ctrl-bottom-left,.maplibregl-ctrl-bottom-right{z-index:11}
+.maplibregl-ctrl-attrib{font:12px var(--font)!important}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 18px;border-radius:12px;font-weight:600;background:var(--soft);transition:background .15s,transform .1s}
+.btn:hover:not(:disabled){background:#E8ECF0}
+.btn:active:not(:disabled){transform:scale(.98)}
+.btn.main{background:var(--brand);color:var(--ink)}
+.btn.main:hover:not(:disabled){background:#22D0F2}
+.btn.line{background:var(--card);box-shadow:inset 0 0 0 1.5px var(--line)}
+.btn.small{min-height:40px;padding:0 14px;font-size:14px}
+.btn.wide{width:100%}
+
+/* מסך פתיחה */
+#start{position:fixed;z-index:20;inset-block:16px;inset-inline-start:16px;width:400px;max-width:calc(100vw - 32px);display:flex;flex-direction:column;pointer-events:none}
+#start .panel{pointer-events:auto;background:var(--card);border-radius:22px;box-shadow:var(--shadow);padding:24px;overflow:auto;max-height:100%}
+#start h1{font-size:30px;line-height:1.15;font-weight:800;letter-spacing:-.01em}
+#start .lead{color:var(--ink-2);margin:6px 0 18px}
+.search{display:flex;gap:8px;position:relative}
+.search input{flex:1;min-width:0;height:50px;border-radius:12px;border:1.5px solid var(--line);background:var(--soft);padding:0 14px;font-size:16px}
+.search input:focus{background:#fff;border-color:var(--brand-deep);outline:none}
+.search .btn{height:50px;width:54px;padding:0}
+#results{list-style:none;margin:8px 0 0;padding:0}
+#results button{display:block;width:100%;text-align:start;padding:10px 12px;border-radius:10px;min-height:48px}
+#results button:hover,#results button:focus-visible{background:var(--brand-soft)}
+#results b{display:block;font-weight:600}
+#results span{color:var(--ink-2);font-size:13px}
+#searchMsg{font-size:14px;color:var(--ink-2);margin-top:8px;min-height:0}
+#searchMsg:empty{display:none}
+#searchMsg.err{color:var(--bad)}
+.ways{display:grid;gap:8px;margin:12px 0 20px}
+.maphint{display:flex;gap:10px;align-items:center;padding:12px 14px;border-radius:12px;background:var(--brand-soft);font-weight:500;font-size:14px}
+.field-title{font-weight:600;margin-bottom:8px}
+.vehicles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.vehicles button{border-radius:14px;padding:10px 6px;box-shadow:inset 0 0 0 1.5px var(--line);font-weight:600;font-size:13px;line-height:1.25;display:flex;flex-direction:column;align-items:center;gap:4px;min-height:92px}
+.vehicles button small{font-weight:400;color:var(--ink-2);font-size:12px}
+.vehicles button svg{width:44px;height:30px;stroke-width:1.7}
+.vehicles button[aria-checked=true]{box-shadow:inset 0 0 0 2.5px var(--brand-deep);background:var(--brand-soft)}
+.records{display:flex;gap:18px;margin-top:18px;padding-top:14px;border-top:1px solid var(--line);color:var(--ink-2);font-size:13px}
+.records b{display:block;color:var(--ink);font-size:16px}
+#backBtn{margin-bottom:14px}
+
+/* HUD */
+#hud{position:fixed;inset:0;z-index:10;pointer-events:none}
+#hud>*{pointer-events:auto}
+#top{position:absolute;top:calc(12px + var(--sat));left:50%;transform:translateX(-50%);display:flex;background:var(--card);border-radius:16px;box-shadow:var(--shadow);padding:6px 4px;max-width:calc(100vw - 24px)}
+.stat{padding:2px 14px;text-align:center;min-width:70px;border-inline-start:1px solid var(--line);white-space:nowrap}
+.stat:first-child{border:0}
+.stat b{display:block;font-size:17px;font-weight:700;line-height:1.3}
+.stat small{display:block;font-size:12px;color:var(--ink-2);line-height:1.2}
+.stat.low b{color:var(--bad)} .stat.hot b{color:var(--warn)} .stat.wet b{color:var(--brand-deep)}
+button.stat{border-radius:0}
+#tools{position:absolute;top:calc(84px + var(--sat));left:12px;display:grid;gap:8px}
+.tool{width:46px;height:46px;border-radius:14px;background:var(--card);box-shadow:var(--shadow);display:grid;place-items:center}
+#bMenu{display:none;order:9}
+.tool:hover{background:var(--brand-soft)}
+.tool[aria-pressed=true]{background:var(--ink);color:#fff}
+#orders{position:absolute;top:calc(84px + var(--sat));right:12px;width:316px;display:grid;gap:10px;max-height:calc(100vh - 230px);overflow:auto;padding-bottom:6px;scrollbar-width:none}
+.card{background:var(--card);border-radius:var(--r);box-shadow:var(--shadow);padding:14px}
+.card header{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.card h3{font-size:16px;font-weight:700;line-height:1.25;overflow-wrap:anywhere}
+.card .pay{font-size:20px;font-weight:800;white-space:nowrap}
+.card .sub{font-size:13px;color:var(--ink-2)}
+.legs{list-style:none;margin:10px 0;padding:0;display:grid;gap:8px}
+.legs li{display:grid;grid-template-columns:18px 1fr;gap:8px;font-size:14px;line-height:1.35;overflow-wrap:anywhere}
+.legs li::before{content:"";width:10px;height:10px;border-radius:50%;margin:5px 4px;background:var(--brand)}
+.legs li.drop::before{border-radius:3px;background:var(--good)}
+.legs li.done{opacity:.5;text-decoration:line-through}
+.legs li.now{font-weight:600}
+.legs small{display:block;color:var(--ink-2);font-weight:400}
+.meta{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.tag{font-size:12.5px;font-weight:500;padding:3px 9px;border-radius:8px;background:var(--soft)}
+.tag.dbl{background:var(--warn-soft);color:var(--warn)}
+.card footer{display:flex;gap:8px}
+.card footer .main{flex:1}
+.ttl{height:3px;border-radius:2px;background:var(--line);margin-top:12px;overflow:hidden}
+.ttl i{display:block;height:100%;background:var(--brand);transform-origin:right}
+.waiting{font-size:14px;color:var(--ink-2)}
+#bottom{position:absolute;bottom:calc(16px + var(--sab));left:50%;transform:translateX(-50%);width:min(660px,calc(100vw - 24px));background:var(--card);border-radius:20px;box-shadow:var(--shadow);padding:12px 18px;display:grid;grid-template-columns:auto 1fr auto;gap:4px 18px;align-items:center}
+#street{display:flex;align-items:center;gap:8px;background:var(--ink);color:#fff;border-radius:10px;padding:7px 12px;font-weight:600;max-width:240px;min-height:40px;line-height:1.2}
+#street span{overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+#target{min-width:0}
+#target b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#target small{color:var(--ink-2);font-size:13px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#nums{display:flex;gap:16px;text-align:center}
+#nums b{display:block;font-size:20px;font-weight:800;line-height:1.15}
+#nums small{font-size:12px;color:var(--ink-2)}
+#nums .low{color:var(--bad)}
+#warm{grid-column:1/-1;display:flex;align-items:center;gap:10px;font-size:12.5px;color:var(--ink-2);margin-top:4px}
+#warm .bar{flex:1;height:8px;border-radius:4px;background:var(--line);overflow:hidden}
+#warm .bar i{display:block;height:100%;width:100%;transform-origin:right;background:linear-gradient(to left,#FF5A36,#FFB02E);border-radius:4px}
+#speed{position:absolute;bottom:calc(56px + var(--sab));right:20px;background:var(--ink);color:#fff;border-radius:18px;padding:8px 14px;text-align:center;min-width:80px}
+#speed b{display:block;font-size:26px;font-weight:800;line-height:1.1}
+#speed small{font-size:12px;opacity:.85}
+#speed .boost{height:4px;border-radius:2px;background:rgba(255,255,255,.25);margin-top:5px;overflow:hidden}
+#speed .boost i{display:block;height:100%;background:var(--brand);transform-origin:right}
+#notice{position:absolute;bottom:calc(150px + var(--sab));left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;font-weight:600;border-radius:12px;padding:10px 16px;max-width:calc(100vw - 32px);text-align:center;pointer-events:none}
+
+/* מגע */
+#touch{display:none;position:absolute;inset-inline:0;bottom:calc(126px + var(--sab));height:0;pointer-events:none}
+#touch button{pointer-events:auto;position:absolute;bottom:0;width:66px;height:66px;border-radius:50%;background:rgba(255,255,255,.94);box-shadow:var(--shadow);display:grid;place-items:center;font-weight:700;font-size:14px;user-select:none;-webkit-user-select:none;touch-action:none}
+#touch button.on{background:var(--brand)}
+#touch svg{width:28px;height:28px;stroke-width:2.6}
+#tL{left:14px}#tR{left:92px}#tGas{right:14px;width:76px!important;height:76px!important}#tBrake{right:100px}#tBoost{right:22px;bottom:88px!important;width:58px!important;height:58px!important}
+body.touch #touch{display:block}
+
+#toasts{position:fixed;z-index:40;top:calc(88px + var(--sat));left:50%;transform:translateX(-50%);display:grid;gap:8px;justify-items:center;pointer-events:none;width:min(440px,calc(100vw - 32px))}
+.toast{background:var(--ink);color:#fff;border-radius:12px;padding:10px 16px;font-weight:500;box-shadow:var(--shadow);animation:pop .22s ease-out;text-align:center}
+.toast.good{background:var(--good)}.toast.bad{background:var(--bad)}
+@keyframes pop{from{opacity:0;transform:translateY(-8px)}}
+
+.modal{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:16px;background:rgba(20,25,32,.5);overflow:auto}
+.box{background:var(--card);border-radius:22px;box-shadow:var(--shadow);padding:24px;width:min(400px,100%)}
+.box h2{font-size:22px;font-weight:800;line-height:1.25;overflow-wrap:anywhere}
+.box p{color:var(--ink-2);margin-top:6px}
+.code{font-size:34px;font-weight:800;letter-spacing:.24em;text-align:center;margin:14px 0 6px;direction:ltr}
+.dots{display:flex;gap:10px;justify-content:center;margin-bottom:14px;direction:ltr}
+.dots i{width:14px;height:14px;border-radius:50%;box-shadow:inset 0 0 0 2px var(--ink-2)}
+.dots i.on{background:var(--ink);box-shadow:none}
+.dots.err i{box-shadow:inset 0 0 0 2px var(--bad)}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;direction:ltr;margin-bottom:12px}
+.pad button{height:52px;border-radius:12px;background:var(--soft);font-size:20px;font-weight:600}
+.pad button:hover{background:var(--brand-soft)}
+.sum{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:18px 0}
+.sum div{background:var(--soft);border-radius:12px;padding:12px}
+.sum b{display:block;font-size:21px;font-weight:800}
+.sum small{color:var(--ink-2)}
+.stack{display:grid;gap:8px;margin-top:16px}
+#status{background:#E9F1F5}
+#status .box{width:min(520px,100%)}
+#status ol{margin:14px 0 0;padding-inline-start:20px;display:grid;gap:8px}
+#status .why{margin-top:14px;padding:10px 12px;border-radius:10px;background:var(--soft);font-size:13px;color:var(--ink-2);overflow-wrap:anywhere}
+#loading{z-index:30;background:rgba(233,241,245,.4)}
+#loading .box{text-align:center}
+.wheel{width:52px;height:52px;margin:0 auto 14px;border-radius:50%;border:6px solid var(--brand-soft);border-top-color:var(--brand);animation:spin .9s linear infinite}
+@keyframes spin{to{transform:rotate(1turn)}}
+.keys{display:grid;grid-template-columns:auto 1fr;gap:8px 14px;margin-top:14px;font-size:14px}
+kbd{font:600 13px var(--font);background:var(--soft);border-radius:6px;padding:3px 8px;box-shadow:inset 0 -2px 0 var(--line);white-space:nowrap;direction:ltr;text-align:center}
+
+@media (max-width:820px){
+  #start{inset-block:auto 0;inset-inline:0;width:100%;max-width:none;max-height:74vh}
+  #start .panel{border-radius:22px 22px 0 0;padding:18px 16px calc(18px + var(--sab));max-height:74vh}
+  #start h1{font-size:24px}#start .lead{margin-bottom:12px;font-size:14px}
+  .ways{margin:10px 0 14px}.vehicles button{min-height:80px;padding:8px 4px}
+  .records{margin-top:12px;padding-top:10px}
+  #top{width:calc(100vw - 16px);top:calc(8px + var(--sat));padding:5px 2px}
+  .stat{flex:1;min-width:0;padding:2px 3px}.stat b{font-size:14px}.stat small{font-size:11px}
+  #orders{top:calc(66px + var(--sat));right:0;left:0;width:auto;display:flex;overflow-x:auto;padding:0 8px 10px;max-height:none;align-items:flex-start}
+  #orders .card{flex:0 0 min(290px,calc(100vw - 72px));padding:12px}
+  #orders .legs{margin:8px 0;gap:4px}#orders .meta{margin-bottom:8px}
+  #tools{top:auto;bottom:calc(222px + var(--sab));left:10px;gap:6px}
+  #tools .tool{display:none}#tools.open .tool,#tools #bMenu{display:grid}#tools{grid-template-columns:44px}
+  .maplibregl-ctrl-bottom-right{bottom:calc(136px + var(--sab))!important;right:auto!important;left:50%;transform:translateX(-50%)}
+  body.picking .maplibregl-ctrl-bottom-right{bottom:auto!important;top:calc(8px + var(--sat))}
+  .tool{width:44px;height:44px}
+  #bottom{grid-template-columns:1fr auto;padding:10px 14px;bottom:calc(8px + var(--sab));gap:4px 12px}
+  #street{grid-column:1/-1;max-width:none;min-height:0;padding:5px 10px}
+  #street span{-webkit-line-clamp:1}
+  #nums{gap:12px}#nums b{font-size:17px}
+  #speed{bottom:calc(222px + var(--sab));right:auto;left:62px;padding:6px 10px;min-width:66px}#speed b{font-size:20px}
+  #touch{bottom:calc(140px + var(--sab))}
+  #toasts{top:calc(70px + var(--sat))}
+  #notice{bottom:calc(278px + var(--sab));width:max-content}
+}
+@media (max-height:520px) and (min-width:560px){
+  #orders{max-height:calc(100vh - 170px)}
+  #tools{grid-template-columns:repeat(2,44px);top:76px;bottom:auto}
+}
+@media (prefers-reduced-motion:reduce){.toast{animation:none}.wheel{animation-duration:2.4s}.btn{transition:none}}
+</style>
+</head>
+<body>
+<div id="map" aria-label="מפה תלת־ממדית"></div>
+<canvas id="rain" aria-hidden="true" hidden></canvas>
+
+<section id="start" aria-label="בחירת מקום לרכיבה" hidden>
+  <div class="panel">
+    <button class="btn small" id="backBtn" hidden>חזרה למשמרת</button>
+    <h1>שליח על אמת</h1>
+    <p class="lead">משלוחים ברחובות אמיתיים, בכל מקום בארץ.</p>
+    <form class="search" id="searchForm" role="search">
+      <input id="q" type="search" autocomplete="off" enterkeyhint="search" placeholder="עיר, יישוב, רחוב או מקום" aria-label="חיפוש עיר, יישוב, רחוב או מקום" aria-controls="results">
+      <button class="btn main" type="submit" aria-label="חיפוש"><svg class="i"><use href="#i-search"/></svg></button>
+    </form>
+    <p id="searchMsg" role="status"></p>
+    <ul id="results"></ul>
+    <div class="ways">
+      <button class="btn line wide" id="geoBtn"><svg class="i"><use href="#i-locate"/></svg>המיקום שלי</button>
+      <div class="maphint"><svg class="i"><use href="#i-pin"/></svg><span>או בחר כל נקודה על המפה: מזיזים, מתקרבים ומקישים.</span></div>
+    </div>
+    <div class="field-title" id="vehTitle">על מה רוכבים?</div>
+    <div class="vehicles" id="vehicles" role="radiogroup" aria-labelledby="vehTitle"></div>
+    <div class="records" id="records"></div>
+  </div>
+</section>
+
+<div id="hud" hidden>
+  <div id="top">
+    <div class="stat"><b class="num" id="sMoney">0</b><small>הרווחתי</small></div>
+    <div class="stat"><b class="num" id="sCount">0</b><small>משלוחים</small></div>
+    <div class="stat"><b class="num" id="sTime">0:00</b><small>למשמרת</small></div>
+    <button class="stat" id="sEnergyBox" title="הצגת התחנה הקרובה"><b class="num" id="sEnergy">100%</b><small id="sEnergyL">סוללה</small></button>
+    <div class="stat"><b class="num" id="sRating">5.0</b><small>דירוג</small></div>
+    <div class="stat" id="sMultBox"><b class="num" id="sMult">1.0</b><small id="sMultL">מכפיל</small></div>
+  </div>
+  <div id="orders" aria-label="הזמנות"></div>
+  <div id="tools">
+    <button class="tool" id="bView" title="החלפת מבט (C)" aria-label="החלפת מבט: מרדף או מבט על"><svg class="i"><use href="#i-eye"/></svg></button>
+    <button class="tool" id="bDay" title="שעת היום (T)" aria-label="החלפת שעת היום"><svg class="i"><use id="dayIcon" href="#i-sun"/></svg></button>
+    <button class="tool" id="bMute" title="צליל (M)" aria-label="השתקת צלילים" aria-pressed="false"><svg class="i"><use href="#i-sound"/></svg></button>
+    <button class="tool" id="bMove" title="החלף מיקום במפה" aria-label="החלף מיקום במפה"><svg class="i"><use href="#i-pin"/></svg></button>
+    <button class="tool" id="bMenu" aria-label="תפריט" aria-expanded="false"><svg class="i"><path d="M5 7h14M5 12h14M5 17h14"/></svg></button>
+    <button class="tool" id="bHelp" title="עזרה" aria-label="עזרה ומקשים"><svg class="i"><use href="#i-help"/></svg></button>
+  </div>
+  <div id="notice" role="status" hidden></div>
+  <div id="speed"><b class="num" id="kmh">0</b><small>קמ״ש</small><div class="boost"><i id="boostBar"></i></div></div>
+  <div id="touch" aria-label="פקדי נהיגה">
+    <button id="tL" aria-label="שמאלה"><svg class="i"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <button id="tR" aria-label="ימינה"><svg class="i"><path d="M9 5l7 7-7 7"/></svg></button>
+    <button id="tGas">גז</button><button id="tBrake">בלם</button><button id="tBoost">טורבו</button>
+  </div>
+  <div id="bottom">
+    <div id="street" title="הרחוב הנוכחי"><svg class="i"><use href="#i-road"/></svg><span id="streetName">מאתר רחוב…</span></div>
+    <div id="target"><b id="tName">בחר הזמנה כדי להתחיל</b><small id="tAddr"></small></div>
+    <div id="nums"><div><b class="num" id="nDist">–</b><small>נשאר</small></div><div><b class="num" id="nTime">–</b><small>זמן</small></div></div>
+    <div id="warm"><span>חום האוכל</span><div class="bar"><i id="warmBar"></i></div><span class="num" id="warmTxt">–</span></div>
+  </div>
+</div>
+
+<div id="toasts" aria-live="polite"></div>
+
+<div class="modal" id="loading" hidden><div class="box" role="status"><div class="wheel"></div><h2 id="loadTitle">טוען את האזור</h2><p id="loadText"></p><div class="stack"><button class="btn wide" id="loadCancel">ביטול</button></div></div></div>
+
+<div class="modal" id="door" role="dialog" aria-modal="true" aria-labelledby="doorTitle" hidden><div class="box">
+  <h2 id="doorTitle"></h2><p>הקש את קוד הכניסה באינטרקום. מהירות מזכה בטיפ.</p>
+  <div class="code num" id="doorCode"></div><div class="dots" id="doorDots"><i></i><i></i><i></i></div>
+  <div class="pad" id="doorPad"></div>
+  <button class="btn wide" id="doorLeave">להשאיר ליד הדלת, בלי טיפ מהירות</button>
+</div></div>
+
+<div class="modal" id="summary" role="dialog" aria-modal="true" aria-labelledby="sumTitle" hidden><div class="box">
+  <h2 id="sumTitle">המשמרת הסתיימה</h2><p id="sumText"></p><div class="sum" id="sumGrid"></div>
+  <div class="stack"><button class="btn main wide" id="sumAgain">משמרת נוספת כאן</button><button class="btn wide" id="sumMove">החלף מיקום במפה</button></div>
+</div></div>
+
+<div class="modal" id="help" role="dialog" aria-modal="true" aria-labelledby="helpTitle" hidden><div class="box">
+  <h2 id="helpTitle">איך רוכבים</h2>
+  <div class="keys">
+    <kbd>W / ↑</kbd><span>גז</span><kbd>S / ↓</kbd><span>בלימה ורוורס</span><kbd>A D / ← →</kbd><span>היגוי</span>
+    <kbd>Space</kbd><span>טורבו קצר ופעמון או צופר</span><kbd>C</kbd><span>מבט מרדף או מבט על</span><kbd>T</kbd><span>צהריים, שקיעה, לילה</span><kbd>M</kbd><span>השתקה</span>
+  </div>
+  <p>מקבלים הזמנה, אוספים מהעסק ומוסרים בכתובת לפני שהזמן או חום האוכל נגמרים. כדי לאסוף, למסור או להטעין צריך להאט ליד הנקודה.</p>
+  <p>קטעים אדומים וכתומים הם פקקים. הקטנוע נתקע בהם יותר.</p>
+  <div class="stack"><button class="btn main wide" id="helpClose">ממשיכים לרכוב</button></div>
+</div></div>
+
+<div class="modal" id="status" role="alertdialog" aria-labelledby="stTitle" hidden><div class="box">
+  <h2 id="stTitle"></h2><p id="stText"></p>
+  <ol id="stSteps"><li>מורידים את קובץ ה־<bdi>.html</bdi> למחשב.</li><li>פותחים אותו ישירות ב־<bdi>Chrome</bdi> או <bdi>Edge</bdi>, לא בתוך חלון תצוגה מקדימה.</li><li>מוודאים שיש חיבור לאינטרנט.</li></ol>
+  <div class="why" id="stWhy" hidden></div>
+  <div class="stack"><button class="btn main wide" id="stRetry">ניסיון נוסף</button></div>
+</div></div>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></symbol>
+<symbol id="i-locate" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></symbol>
+<symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s7-6.2 7-11.5A7 7 0 005 9.500C5 14.800 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/></symbol>
+<symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.500-7 10-7 10 7 10 7-3.500 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+<symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.500 1.500M17.500 17.500L19 19M5 19l1.500-1.500M17.500 6.500L19 5"/></symbol>
+<symbol id="i-sunset" viewBox="0 0 24 24"><path d="M7 16a5 5 0 0110 0M2 16h2M20 16h2M5 9l1.500 1.500M19 9l-1.500 1.500M12 3v5M9.500 6L12 8.500 14.500 6M3 20h18"/></symbol>
+<symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.500A8.500 8.500 0 119.500 4 7 7 0 0020 14.500z"/></symbol>
+<symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4zM16.500 9a4 4 0 010 6M19 6.500a8 8 0 010 11"/></symbol>
+<symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.500 9.500a2.500 2.500 0 114 2c-1 .700-1.500 1.200-1.500 2.200M12 17h.01"/></symbol>
+<symbol id="i-road" viewBox="0 0 24 24"><path d="M8 3L4 21M16 3l4 18M12 4v3M12 11v3M12 18v3"/></symbol>
+<symbol id="v-bike" viewBox="0 0 44 30"><circle cx="9" cy="21" r="7"/><circle cx="35" cy="21" r="7"/><path d="M9 21l7-12h13l6 12M16 9l6 12h-13M22 21l7-12M28 5h5M29 9l-1-4M13 6h6"/></symbol>
+<symbol id="v-scooter" viewBox="0 0 44 30"><circle cx="10" cy="25" r="3.500"/><circle cx="35" cy="25" r="3.500"/><path d="M13.500 24h15l5-20M29 4h7"/></symbol>
+<symbol id="v-moped" viewBox="0 0 44 30"><circle cx="10" cy="23" r="5"/><circle cx="35" cy="23" r="5"/><path d="M15 23h11l5-14M27 6h6M31 9l4 9M5 17c1-4 4-6 8-6h9l3 8M8 11V4h9v7"/></symbol>
+</defs></svg>
+
+<script nomodule>
+document.getElementById('status').hidden=false;
+document.getElementById('stTitle').textContent='הדפדפן ישן מדי למשחק';
+document.getElementById('stText').textContent='פתח את הקובץ בגרסה עדכנית של Chrome או Edge.';
+document.getElementById('stRetry').onclick=function(){location.reload()};
+</script>
+<script type="module">
+/* ============================================================================
+   CONFIG: כל הכתובות החיצוניות וכל ערכי הכוונון נמצאים כאן, ורק כאן.
+   אין בקובץ שום עיר, רחוב, מסעדה או נקודת GPS. הקואורדינטה היחידה היא
+   המסגרת הפותחת של המפה על כל הארץ (OVERVIEW).
+   ========================================================================== */
+const CONFIG = {
+  MAPLIBRE_CSS: 'https://unpkg.com/maplibre-gl@^6.0.0/dist/maplibre-gl.css',
+  MAPLIBRE_JS: 'https://unpkg.com/maplibre-gl@^6.0.0/dist/maplibre-gl.mjs', // v6 הוא ESM בלבד, בלי default export
+  THREE_JS: [ // נוסה לפי הסדר
+    'https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js',
+    'https://unpkg.com/three@0.188.0/build/three.module.js',
+  ],
+  FONT_CSS: 'https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700;800&display=swap',
+  STYLE: 'https://tiles.openfreemap.org/styles/liberty',
+  OVERPASS_ENDPOINTS: [ // אם שרת איטי: לשנות סדר או להוסיף שרת
+    'https://overpass-api.de/api/interpreter',
+    'https://overpass.private.coffee/api/interpreter',
+  ],
+  OSRM: 'https://router.project-osrm.org',
+  PHOTON: 'https://photon.komoot.io/api/',
+  PHOTON_REVERSE: 'https://photon.komoot.io/reverse',
+  NOMINATIM: 'https://nominatim.openstreetmap.org',
+
+  OVERVIEW: { center: [34.95, 31.45], zoom: 6.6 },
+  BBOX: [34.2, 29.4, 35.9, 33.4], // מערב, דרום, מזרח, צפון
+  OUTSIDE_COUNTRIES: ['jo', 'lb', 'eg', 'sy', 'sa'],
+
+  RADII: [1500, 3500, 7000],
+  MIN_PICKUPS: 4, MIN_DROPS: 6, TIER1_ENOUGH: 6, TAGGED_ENOUGH: 10,
+  STREAM_AT: 0.65,
+  OVERPASS_GAP: 2000, OVERPASS_TIMEOUT: 30000,
+  OSRM_GAP: 1100, NOMINATIM_GAP: 1200, PHOTON_DEBOUNCE: 420,
+  CACHE_ZONES: 8, CACHE_BYTES: 3200000, CACHE_DAYS: 7,
+
+  SHIFT_SECONDS: 15 * 60,
+  CHASE: { zoom: 20.35, pitch: 64, fov: 50, ahead: 17, aheadMobile: 9 },
+  OVERHEAD: { zoom: 17.1, pitch: 42 },
+};
+
+/* ---------- עזרים ---------- */
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const damp = (a, b, rate, dt) => a + (b - a) * (1 - Math.exp(-rate * dt));
+const rand = (a, b) => a + Math.random() * (b - a);
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const RAD = Math.PI / 180, M_LAT = 111320;
+const mLng = lat => M_LAT * Math.cos(lat * RAD);
+const dist = (a, b) => Math.hypot((a[0] - b[0]) * mLng((a[1] + b[1]) / 2), (a[1] - b[1]) * M_LAT);
+const move = (p, bearing, m) => [p[0] + Math.sin(bearing * RAD) * m / mLng(p[1]), p[1] + Math.cos(bearing * RAD) * m / M_LAT];
+const bearingTo = (a, b) => (Math.atan2((b[0] - a[0]) * mLng(a[1]), (b[1] - a[1]) * M_LAT) / RAD + 360) % 360;
+const angDiff = (a, b) => ((b - a + 540) % 360) - 180;
+const inBox = p => p[0] >= CONFIG.BBOX[0] && p[0] <= CONFIG.BBOX[2] && p[1] >= CONFIG.BBOX[1] && p[1] <= CONFIG.BBOX[3];
+const fmtDist = m => m < 995 ? `${Math.max(0, Math.round(m / 5) * 5)} מ׳` : `${(m / 1000).toFixed(1)} ק״מ`;
+const iso = s => `\u2066${s}\u2069`; // סימן ומספר נשארים בסדר הנכון בתוך טקסט עברי
+const money = n => iso(`₪${Math.floor(n)}`);
+const fmtTime = s => { s = Math.max(0, Math.ceil(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+const hash = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); h ^= h >>> 15; return (Math.imul(h, 2246822519) >>> 0) / 4294967296; };
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v)); return true; } catch { return false; } },
+  del(k) { try { localStorage.removeItem(k); } catch { /* אחסון חסום */ } },
+};
+
+function toast(text, kind = '', ms = 3200) {
+  const el = document.createElement('div');
+  el.className = `toast ${kind}`; el.textContent = text;
+  const box = $('toasts'); box.append(el);
+  while (box.children.length > 3) box.firstChild.remove();
+  setTimeout(() => el.remove(), ms);
+}
+
+let fatal = false;
+function showStatus(title, text, why, steps = true) {
+  fatal = true;
+  $('stTitle').textContent = title; $('stText').textContent = text;
+  $('stSteps').hidden = !steps;
+  $('stWhy').hidden = !why; $('stWhy').textContent = why ? `פרטים טכניים: ${why}` : '';
+  $('loading').hidden = true; $('start').hidden = true; $('hud').hidden = true;
+  $('status').hidden = false; $('stRetry').focus();
+}
+$('stRetry').onclick = () => location.reload();
+
+async function fetchJson(url, { timeout = 12000, signal, ...opt } = {}) {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(new Error('timeout')), timeout);
+  const stop = () => ctl.abort(signal.reason);
+  if (signal) { if (signal.aborted) stop(); else signal.addEventListener('abort', stop, { once: true }); }
+  try {
+    const res = await fetch(url, { ...opt, signal: ctl.signal });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return await res.json();
+  } finally { clearTimeout(timer); signal?.removeEventListener('abort', stop); }
+}
+
+/* תור אסינכרוני עם מרווח מינימלי בין בקשות. prio גבוה נכנס ראשון. */
+class RateQueue {
+  constructor(gap) { this.gap = gap; this.items = []; this.busy = false; this.last = 0; }
+  add(fn, prio = 0) {
+    return new Promise((ok, no) => {
+      const at = this.items.findIndex(i => i.prio < prio);
+      this.items.splice(at < 0 ? this.items.length : at, 0, { fn, ok, no, prio });
+      this.pump();
+    });
+  }
+  async pump() {
+    if (this.busy) return;
+    this.busy = true;
+    while (this.items.length) {
+      const wait = this.last + this.gap - Date.now();
+      if (wait > 0) await sleep(wait);
+      const it = this.items.shift();
+      this.last = Date.now();
+      try { it.ok(await it.fn()); } catch (e) { it.no(e); }
+    }
+    this.busy = false;
+  }
+}
+const overpassQ = new RateQueue(CONFIG.OVERPASS_GAP);
+const osrmQ = new RateQueue(CONFIG.OSRM_GAP);
+const nominatimQ = new RateQueue(CONFIG.NOMINATIM_GAP);
+
+/* ---------- מצב המשחק ---------- */
+const VEHICLES = {
+  bike: { name: 'אופניים חשמליים', note: 'זריזים ויציבים', icon: 'v-bike', max: 13.5, acc: 6, turn: 105, range: 9000, jam: 0.84, cool: 1, fuel: false, energy: 'סוללה' },
+  scooter: { name: 'קורקינט חשמלי', note: 'חד בפניות', icon: 'v-scooter', max: 12, acc: 7.5, turn: 135, range: 7000, jam: 0.8, cool: 1.08, fuel: false, energy: 'סוללה' },
+  moped: { name: 'קטנוע', note: 'מהיר, נתקע בפקקים', icon: 'v-moped', max: 19, acc: 7, turn: 85, range: 15000, jam: 0.48, cool: 0.9, fuel: true, energy: 'דלק' },
+};
+const G = {
+  mode: 'boot', // boot | pick | loading | ride | preview | summary
+  token: 0, vehicle: store.get('sal:vehicle', 'bike'), started: false,
+  pos: [...CONFIG.OVERVIEW.center], heading: 0, speed: 0, steer: 0, lean: 0,
+  boost: 0, boostCd: 0, energy: 100, jam: 0, dist: 0,
+  view: 'chase', day: 'noon', t: 0,
+  shift: CONFIG.SHIFT_SECONDS, money: 0, count: 0, stars: [],
+  event: null, nextEvent: 60,
+  offers: [], active: null, making: false, nextOffer: 0, offerFails: 0, recent: [],
+  street: '', town: '', station: null, stationHint: 0, charging: false,
+  cam: { zoom: 19, pitch: 60, bearing: 0, ahead: 0 },
+};
+if (!VEHICLES[G.vehicle]) G.vehicle = 'bike';
+const today = () => new Date().toLocaleDateString('sv');
+const stats = Object.assign({ life: 0, count: 0, best: 0, day: '', dayBest: 0 }, store.get('sal:stats', {}));
+const rating = () => G.stars.length ? G.stars.reduce((a, b) => a + b, 0) / G.stars.length : 5;
+
+/* ---------- צליל: סינתזה בלבד ---------- */
+const sfx = {
+  ctx: null, muted: store.get('sal:mute', false),
+  wake() {
+    try { this.ctx ??= new (window.AudioContext || window.webkitAudioContext)(); if (this.ctx.state === 'suspended') this.ctx.resume(); } catch { /* אין תמיכה */ }
+  },
+  tone(f, at, len, type = 'sine', vol = 0.16, to = f) {
+    if (this.muted || !this.ctx) return;
+    const t = this.ctx.currentTime + at, o = this.ctx.createOscillator(), g = this.ctx.createGain();
+    o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(to, t + len);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+    o.connect(g).connect(this.ctx.destination); o.start(t); o.stop(t + len + 0.02);
+  },
+  order() { this.tone(880, 0, .16); this.tone(1318, .13, .28); },
+  pickup() { [523, 659, 784].forEach((f, i) => this.tone(f, i * .09, .22, 'triangle')); },
+  pay() { [784, 988, 1175, 1568].forEach((f, i) => this.tone(f, i * .075, .3, 'triangle', .15)); },
+  fail() { this.tone(330, 0, .25, 'sawtooth', .07, 220); this.tone(220, .2, .4, 'sawtooth', .07, 130); },
+  bump() { this.tone(130, 0, .16, 'square', .1, 60); },
+  key() { this.tone(1046, 0, .07, 'sine', .1); },
+  horn() {
+    if (G.vehicle === 'moped') { this.tone(415, 0, .32, 'square', .06); this.tone(523, 0, .32, 'square', .06); }
+    else { this.tone(2093, 0, .5, 'sine', .12); this.tone(2637, .11, .6, 'sine', .1); }
+  },
+};
+
+/* ---------- Overpass: טעינת אזור אמיתי ---------- */
+const FOOD = { restaurant: 'מסעדה', cafe: 'בית קפה', fast_food: 'אוכל מהיר', bakery: 'מאפייה', ice_cream: 'גלידרייה', pub: 'פאב', bar: 'בר', pastry: 'קונדיטוריה', confectionery: 'ממתקים', deli: 'מעדנייה', supermarket: 'סופרמרקט', convenience: 'מכולת', greengrocer: 'ירקנייה', butcher: 'אטליז', kiosk: 'קיוסק', alcohol: 'חנות משקאות' };
+const T1_AMENITY = ['restaurant', 'cafe', 'fast_food', 'bakery', 'ice_cream', 'pub', 'bar'];
+const T1_SHOP = ['bakery', 'pastry', 'confectionery', 'deli'];
+const T2_SHOP = ['supermarket', 'convenience', 'greengrocer', 'butcher', 'kiosk', 'alcohol'];
+const PUBLIC = 'school|kindergarten|library|community_centre|townhall|clinic|doctors|pharmacy|bank|post_office|place_of_worship|college|university|hospital|social_facility|theatre|cinema';
+const ROADS = 'motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|pedestrian|service|track';
+
+function overpassQuery([lng, lat], r) {
+  // תיבה תוחמת מהירה בשרת פי כמה מ־around. עסקים בלי name או name:he מסוננים ב־parseZone.
+  const box = m => { const y = m / M_LAT, x = m / mLng(lat); return `(${[lat - y, lng - x, lat + y, lng + x].map(v => v.toFixed(5)).join(',')})`; };
+  const at = box(r), named = '["name"]';
+  return `[out:json][timeout:20];
+nwr["amenity"~"^(${T1_AMENITY.join('|')})$"]${at};out tags center 420;
+nwr["shop"~"^(${[...T1_SHOP, ...T2_SHOP].join('|')})$"]${at};out tags center 260;
+nwr["addr:street"]["addr:housenumber"]${at};out tags center 520;
+nwr["addr:street"][!"addr:housenumber"]${at};out tags center 120;
+nwr["amenity"~"^(${PUBLIC})$"]${named}${at};out tags center 80;
+way["building"]${named}${at};out tags center 80;
+nwr["amenity"~"^(fuel|charging_station)$"]${at};out tags center 90;
+nwr["place"~"^(city|town|village|hamlet|isolated_dwelling|suburb|neighbourhood|quarter)$"]${named}${box(r + 6000)};out tags center 160;
+way["highway"~"^(${ROADS})$"]${named}${at};out tags geom ${r > 1500 ? 2600 : 1900};`;
+}
+
+function parseZone(json, center, r) {
+  const z = { c: center, r, t: Date.now(), p: [], a: [], b: [], s: [], w: [], l: [] };
+  const seen = new Set(), r5 = v => Math.round(v * 1e5) / 1e5;
+  for (const e of json.elements || []) {
+    const t = e.tags || {}, id = e.type[0] + e.id;
+    if (seen.has(id)) continue;
+    const name = (t['name:he'] || t.name || '').trim();
+    if (e.geometry && t.highway) {
+      const g = []; for (const q of e.geometry) if (q) g.push(r5(q.lon), r5(q.lat));
+      if (name && g.length >= 4) { seen.add(id); z.w.push([id, t.highway, name, t.name && t.name !== name ? t.name : 0, g]); }
+      continue;
+    }
+    const lng = r5(e.lon ?? e.center?.lon ?? NaN), lat = r5(e.lat ?? e.center?.lat ?? NaN);
+    if (!Number.isFinite(lng) || !Number.isFinite(lat)) continue;
+    seen.add(id);
+    const street = (t['addr:street:he'] || t['addr:street'] || '').trim(), no = (t['addr:housenumber'] || '').trim();
+    const city = (t['addr:city:he'] || t['addr:city'] || '').trim();
+    if (t.place) z.l.push([name, t.place, lng, lat]);
+    else if (t.amenity === 'fuel' || t.amenity === 'charging_station') z.s.push([id, t.amenity === 'fuel' ? 1 : 0, name || (t['brand:he'] || t.brand || ''), lng, lat]);
+    else if (name && T1_AMENITY.includes(t.amenity)) z.p.push([id, 1, t.amenity, name, lng, lat, street, no, city]);
+    else if (name && T1_SHOP.includes(t.shop)) z.p.push([id, 1, t.shop, name, lng, lat, street, no, city]);
+    else if (name && T2_SHOP.includes(t.shop)) z.p.push([id, 2, t.shop, name, lng, lat, street, no, city]);
+    else if (street) z.a.push([id, street, no, city, lng, lat]);
+    else if (name) z.b.push([id, name, lng, lat, city]);
+  }
+  return z;
+}
+
+const cache = {
+  key: (c, r) => `sal:z:${(Math.round(c[1] * 200) / 200).toFixed(3)},${(Math.round(c[0] * 200) / 200).toFixed(3)}:${r}`,
+  get(c, r) {
+    const z = store.get(this.key(c, r), null);
+    return z && z.c && Array.isArray(z.w) && Date.now() - z.t < CONFIG.CACHE_DAYS * 864e5 ? z : null;
+  },
+  put(z) {
+    const k = this.key(z.c, z.r), data = JSON.stringify(z);
+    if (data.length > CONFIG.CACHE_BYTES / 2) return;
+    let idx = store.get('sal:zones', []).filter(e => e[0] !== k);
+    idx.push([k, data.length]);
+    const evict = () => store.del(idx.shift()[0]);
+    while (idx.length > CONFIG.CACHE_ZONES || idx.reduce((s, e) => s + e[1], 0) > CONFIG.CACHE_BYTES) evict();
+    while (idx.length && !store.set(k, data)) evict();
+    store.set('sal:zones', idx);
+  },
+};
+
+let overpassAt = 0; // מתחילים מהשרת האחרון שענה
+function fetchZone(center, r, signal, say) {
+  const hit = cache.get(center, r);
+  if (hit) return Promise.resolve(hit);
+  return overpassQ.add(async () => {
+    const n = CONFIG.OVERPASS_ENDPOINTS.length; let err;
+    for (let i = 0; i < n * 4; i++) {
+      if (signal?.aborted) throw signal.reason;
+      const at = (overpassAt + i) % n;
+      if (i && i % n === 0) { say?.('שרתי OpenStreetMap עמוסים. מנסה שוב…'); await sleep(1500 + i * 1000); }
+      try {
+        const json = await fetchJson(CONFIG.OVERPASS_ENDPOINTS[at], {
+          method: 'POST', timeout: CONFIG.OVERPASS_TIMEOUT, signal,
+          body: new URLSearchParams({ data: overpassQuery(center, r) }),
+        });
+        if (/error|timed out|out of memory/i.test(json.remark || '')) throw new Error(json.remark);
+        overpassAt = at;
+        const z = parseZone(json, center, r);
+        cache.put(z);
+        return z;
+      } catch (e) { err = e; if (signal?.aborted) throw e; console.warn('Overpass', CONFIG.OVERPASS_ENDPOINTS[at], e.message); }
+    }
+    throw err;
+  });
+}
+
+/* ---------- העולם הטעון ---------- */
+const W = { center: null, radius: 0, pois: new Map(), addr: new Map(), pub: new Map(), stations: new Map(), roads: new Map(), places: new Map(), grid: new Map(), heName: new Map(), bad: new Set() };
+const CELL = 0.0012;
+function clearWorld() { for (const v of Object.values(W)) if (v?.clear) v.clear(); W.center = null; W.radius = 0; }
+function mergeZone(z) {
+  for (const [id, tier, kind, name, lng, lat, street, no, city] of z.p) W.pois.set(id, { id, tier, kind, name, at: [lng, lat], street, no, city });
+  for (const [id, street, no, city, lng, lat] of z.a) W.addr.set(id, { id, street, no, city, at: [lng, lat] });
+  for (const [id, name, lng, lat, city] of z.b) W.pub.set(id, { id, name, city, at: [lng, lat], street: '', no: '' });
+  for (const [id, fuel, name, lng, lat] of z.s) W.stations.set(id, { id, fuel: !!fuel, name, at: [lng, lat] });
+  for (const [name, type, lng, lat] of z.l) W.places.set(`${name}|${lng}`, { name, type, at: [lng, lat] });
+  for (const [id, cls, name, orig, g] of z.w) {
+    if (orig) W.heName.set(orig, name);
+    if (W.roads.has(id)) continue;
+    const pts = []; for (let i = 0; i < g.length; i += 2) pts.push([g[i], g[i + 1]]);
+    const road = { id, cls, name, pts }; W.roads.set(id, road); indexRoad(road);
+  }
+}
+function indexRoad(road) {
+  for (let i = 1; i < road.pts.length; i++) {
+    const a = road.pts[i - 1], b = road.pts[i], n = Math.ceil(Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1])) / CELL * 2) + 1;
+    let prev = '';
+    for (let k = 0; k <= n; k++) {
+      const key = `${Math.floor((a[0] + (b[0] - a[0]) * k / n) / CELL)},${Math.floor((a[1] + (b[1] - a[1]) * k / n) / CELL)}`;
+      if (key === prev) continue; prev = key;
+      let cell = W.grid.get(key); if (!cell) W.grid.set(key, cell = []);
+      cell.push([a, b, road]);
+    }
+  }
+}
+function pruneWorld(limit) {
+  const far = p => dist(p, G.pos) > limit;
+  for (const m of [W.pois, W.addr, W.pub, W.stations]) for (const [k, v] of m) if (far(v.at)) m.delete(k);
+  for (const [k, v] of W.places) if (dist(v.at, G.pos) > limit + 8000) W.places.delete(k);
+  let cut = false;
+  for (const [k, v] of W.roads) if (v.pts.every(far)) { W.roads.delete(k); cut = true; }
+  if (cut) { W.grid.clear(); for (const r of W.roads.values()) indexRoad(r); }
+}
+function projectSeg(p, a, b) {
+  const kx = mLng(p[1]), ax = (a[0] - p[0]) * kx, ay = (a[1] - p[1]) * M_LAT, bx = (b[0] - p[0]) * kx, by = (b[1] - p[1]) * M_LAT;
+  const dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy, t = l ? clamp(-(ax * dx + ay * dy) / l, 0, 1) : 0;
+  return { d: Math.hypot(ax + dx * t, ay + dy * t), t, at: [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t] };
+}
+function nearestRoad(p, ok) {
+  const cx = Math.floor(p[0] / CELL), cy = Math.floor(p[1] / CELL); let best = null;
+  for (let x = cx - 1; x <= cx + 1; x++) for (let y = cy - 1; y <= cy + 1; y++) for (const [a, b, road] of W.grid.get(`${x},${y}`) || []) {
+    if (ok && !ok(road)) continue;
+    const q = projectSeg(p, a, b);
+    if (!best || q.d < best.d) best = { ...q, road, a, b };
+  }
+  return best;
+}
+const PLACE_W = { city: 4, town: 2.2, village: 1.1, hamlet: 0.8, isolated_dwelling: 0.5 };
+function townAt(p) {
+  let best = null, score = Infinity;
+  for (const pl of W.places.values()) { const w = PLACE_W[pl.type]; if (!w) continue; const s = dist(p, pl.at) / w; if (s < score) { score = s; best = pl; } }
+  return best ? best.name : '';
+}
+
+function pickupList() {
+  const all = [...W.pois.values()].filter(p => !W.bad.has(p.id)), t1 = all.filter(p => p.tier === 1);
+  return t1.length < CONFIG.TIER1_ENOUGH ? all : t1;
+}
+/* יעדים: כתובות מתויגות. אם יש פחות מ־10, מצרפים מבנים בעלי שם וקטעי רחוב אמיתיים. */
+function dropList() {
+  const uniq = new Map();
+  for (const a of W.addr.values()) if (!W.bad.has(a.id)) uniq.set(`${a.street}|${a.no}|${a.city}`, a);
+  const list = [...uniq.values()];
+  if (list.length >= CONFIG.TAGGED_ENOUGH) return list;
+  for (const b of W.pub.values()) if (!W.bad.has(b.id)) list.push(b);
+  for (const r of W.roads.values()) {
+    if (['motorway', 'trunk'].includes(r.cls)) continue;
+    const at = r.pts[Math.floor(r.pts.length / 2)], id = `${r.id}m`;
+    if (!W.bad.has(id) && !list.some(o => o.street === r.name && dist(o.at, at) < 250)) list.push({ id, street: r.name, no: '', city: '', at, road: true });
+  }
+  return list;
+}
+
+async function loadAdaptive(center, token, say) {
+  const ctl = new AbortController(); if (say) G.abort = ctl;
+  for (let i = 0; i < CONFIG.RADII.length; i++) {
+    const r = CONFIG.RADII[i];
+    say?.(i === 0 ? 'טוען עסקים, כתובות ורחובות אמיתיים מ־OpenStreetMap…' : `מרחיב את רדיוס החיפוש ל־${r / 1000} ק״מ כדי למצוא מקומות אמיתיים בסביבה…`);
+    let z;
+    try { z = await fetchZone(center, r, ctl.signal, say); }
+    catch (e) { if (i && token === G.token && pickupList().length && dropList().length) return; throw e; }
+    if (token !== G.token) return;
+    mergeZone(z); W.center = z.c; W.radius = r;
+    const near = l => l.filter(o => dist(o.at, center) < r * 1.2).length;
+    if (near(pickupList()) >= CONFIG.MIN_PICKUPS && near(dropList()) >= CONFIG.MIN_DROPS) return;
+  }
+}
+
+/* הזרמה בזמן רכיבה: מעל 65% מהרדיוס טוענים את האזור הבא ברקע */
+const stream = { busy: false, next: 0 };
+async function maybeStream() {
+  if (stream.busy || !W.center || Date.now() < stream.next || dist(G.pos, W.center) < W.radius * CONFIG.STREAM_AT) return;
+  stream.busy = true; const token = G.token;
+  try {
+    await loadAdaptive([...G.pos], token);
+    if (token !== G.token) return;
+    pruneWorld(Math.max(6000, W.radius * 2.2)); refreshLayers();
+    const town = townAt(G.pos); toast(town ? `נטען אזור חדש: ${town}` : 'נטען אזור חדש');
+    stream.next = Date.now() + 8000;
+  } catch (e) { stream.next = Date.now() + 25000; console.warn('stream', e); }
+  finally { stream.busy = false; }
+}
+
+/* ---------- OSRM ו־Nominatim ---------- */
+const heStreet = n => { const s = W.heName.get(n) || n || ''; return /^\d+$/.test(s) ? `כביש ${s}` : s; };
+const osrm = (path, prio) => osrmQ.add(async () => {
+  const j = await fetchJson(CONFIG.OSRM + path);
+  if (j.code !== 'Ok') throw Object.assign(new Error(j.code), { osrm: true });
+  return j;
+}, prio);
+const osrmNearest = (p, prio = 0) => osrm(`/nearest/v1/driving/${p[0].toFixed(6)},${p[1].toFixed(6)}?number=1`, prio).then(j => j.waypoints[0]);
+async function osrmRoute(points) {
+  const c = points.map(p => `${p[0].toFixed(6)},${p[1].toFixed(6)}`).join(';');
+  const j = await osrm(`/route/v1/driving/${c}?overview=full&geometries=geojson&steps=false`, 5);
+  const route = j.routes[0], line = route.geometry.coordinates, legs = [];
+  // מחלקים את הקו לקטעים לפי מיקום נקודות העצירה והמרחק של כל קטע
+  let from = 0, run = 0, want = 0; const cum = [0];
+  for (let i = 1; i < line.length; i++) cum.push(run += dist(line[i - 1], line[i]));
+  const scale = route.distance ? run / route.distance : 1;
+  route.legs.forEach((leg, k) => {
+    want += leg.distance * scale;
+    let to = line.length - 1;
+    if (k < route.legs.length - 1) {
+      let best = Infinity;
+      for (let i = from; i < line.length; i++) { const s = Math.abs(cum[i] - want) * 0.3 + dist(line[i], j.waypoints[k + 1].location); if (s < best) { best = s; to = i; } }
+    }
+    const end = j.waypoints[k + 1].location, coords = line.slice(from, to + 1);
+    if (!coords.length || dist(coords[coords.length - 1], end) > 1) coords.push(end);
+    if (coords.length < 2) coords.unshift(j.waypoints[k].location);
+    legs.push({ coords, dist: leg.distance }); from = to;
+  });
+  return { legs, distance: route.distance, waypoints: j.waypoints };
+}
+/* Nominatim דוחה בקשות בלי Referer, כלומר כל קובץ שנפתח ב־file://. שם פונים ישר ל־Photon ול־Overpass. */
+const NOMINATIM_OK = /^https?:$/.test(location.protocol) && window.origin !== 'null';
+const revCache = new Map();
+async function reverseNow(p) {
+  if (NOMINATIM_OK) try {
+    const a = (await fetchJson(`${CONFIG.NOMINATIM}/reverse?lat=${p[1].toFixed(6)}&lon=${p[0].toFixed(6)}&zoom=17&countrycodes=il&accept-language=he&format=jsonv2`)).address || {};
+    return { road: a.road || a.pedestrian || '', city: a.city || a.town || a.village || a.hamlet || '', cc: a.country_code || '' };
+  } catch (e) { console.warn('nominatim', e.message); }
+  const f = (await fetchJson(`${CONFIG.PHOTON_REVERSE}?lat=${p[1].toFixed(6)}&lon=${p[0].toFixed(6)}&limit=1`)).features?.[0]?.properties || {};
+  return { road: f.street || (f.osm_key === 'highway' ? f.name : '') || '', city: f.city || '', cc: (f.countrycode || '').toLowerCase() };
+}
+function reverse(p) {
+  const k = `${p[0].toFixed(4)},${p[1].toFixed(4)}`;
+  if (!revCache.has(k)) {
+    if (revCache.size > 200) revCache.clear();
+    const q = nominatimQ.add(() => reverseNow(p)); q.catch(() => revCache.delete(k)); revCache.set(k, q);
+  }
+  return revCache.get(k);
+}
+/* חיפוש יישוב לפי שם ישירות ב־OpenStreetMap, כששירותי החיפוש לא זמינים */
+async function searchPlaces(q) {
+  const [w, s, e, n] = CONFIG.BBOX, re = q.replace(/[^\p{L}\p{N}\s'"׳״-]/gu, '').replace(/[-\s'"׳״]+/g, '.*');
+  if ((re.match(/\p{L}/gu) || []).length < 2) return [];
+  const query = `[out:json][timeout:20];nwr["place"~"^(city|town|village|hamlet|suburb|neighbourhood|isolated_dwelling)$"]["${/[\u0590-\u05FF]/.test(re) ? 'name' : 'name:en'}"~"${re}",i](${s},${w},${n},${e});out tags center 40;`;
+  let err;
+  for (const url of CONFIG.OVERPASS_ENDPOINTS) try {
+    const j = await overpassQ.add(() => fetchJson(url, { method: 'POST', timeout: 28000, body: new URLSearchParams({ data: query }) }), 5);
+    const rank = { city: 0, town: 1, village: 2, hamlet: 3 }, he = { city: 'עיר', town: 'עיר', village: 'יישוב', hamlet: 'יישוב', suburb: 'שכונה', neighbourhood: 'שכונה', isolated_dwelling: 'יישוב' };
+    return j.elements.map(o => ({ title: o.tags['name:he'] || o.tags.name, sub: he[o.tags.place], at: [o.lon ?? o.center?.lon, o.lat ?? o.center?.lat], k: (rank[o.tags.place] ?? 4) + (o.tags['name:he'] || o.tags.name || '').length / 40 }))
+      .filter((r, i, l) => r.title && l.findIndex(o => o.title === r.title && dist(o.at, r.at) < 3000) === i).sort((x, y) => x.k - y.k).slice(0, 6);
+  } catch (x) { err = x; }
+  throw err;
+}
+
+/* ---------- כתובות ---------- */
+const NO_NAME = 'דרך ללא שם';
+function streetLabel(s) { return s.street ? `${s.street}${s.no ? ` ${s.no}` : ''}` : NO_NAME; }
+function stopLabel(s, withTown) {
+  const town = s.city || s.town; let l = streetLabel(s);
+  if (!s.street) l += town ? `, ליד ${town}` : ''; else if (withTown && town) l += `, ${town}`;
+  return s.name && s.type === 'drop' ? `${s.name}, ${l}` : l;
+}
+async function resolveStop(src, wp, type) {
+  const s = { type, id: src.id, name: src.name || '', kind: src.kind, street: heStreet(src.street), no: src.no, city: src.city, town: townAt(src.at), buildingLngLat: src.at, roadSnapLngLat: wp.location, access: '' };
+  const road = heStreet((wp.name || '').trim());
+  if (!s.street) {
+    s.street = road; s.no = '';
+    if (!s.street) try {
+      const a = await reverse(src.at); s.street = heStreet(a.road); if (!s.town && !s.city && !/^מועצה/.test(a.city)) s.city = a.city;
+    } catch { /* נשאר "דרך ללא שם" */ }
+  } else if (road && road !== s.street && !road.includes(s.street) && !s.street.includes(road)) s.access = road;
+  return s;
+}
+
+/* ---------- הזמנות ---------- */
+let orderSeq = 0;
+// באזור דליל: עסק קרוב נבחר הרבה יותר מעסק רחוק
+function pickNear(list) { const w = list.map(o => 1 / (o.d + 300) ** 2); let r = Math.random() * w.reduce((a, b) => a + b, 0); return list.find((o, i) => (r -= w[i]) <= 0) || list[0]; }
+async function makeOffer() {
+  if (G.making) return;
+  G.making = true; const token = G.token;
+  try {
+    const taken = new Set([...G.offers.map(o => o.pickup.id), ...G.recent]);
+    const pickups = pickupList().map(p => ({ p, d: dist(p.at, G.pos) })).sort((a, b) => a.d - b.d);
+    if (!pickups.length) throw new Error('no pickups');
+    let pool = pickups.filter(o => !taken.has(o.p.id)); if (!pool.length) pool = pickups;
+    const near = pool.filter(o => o.d < 1000), from = near.length >= 3 ? pick(near) : pickNear(pool.slice(0, 6)), src = from.p;
+    const drops = dropList().map(a => ({ a, d: dist(a.at, src.at) })).filter(o => o.a.id !== src.id && o.d > 90 && !G.offers.some(x => x.pickup.id === src.id && x.stops.some(s => s.id === o.a.id))).sort((x, y) => x.d - y.d);
+    let good = drops.filter(o => o.d > 250 && o.d < 1700); if (good.length < 3) good = drops.slice(0, 6);
+    if (!good.length) throw new Error('no drops');
+    const first = pick(good).a, chosen = [first];
+    if (good.length > 5 && from.d < 2000 && Math.random() < 0.22) {
+      const second = good.filter(o => o.a !== first && dist(o.a.at, first.at) > 60 && dist(o.a.at, first.at) < 900);
+      if (second.length) chosen.push(pick(second).a);
+    }
+    const r = await osrmRoute([G.pos, src.at, ...chosen.map(c => c.at)]);
+    if (token !== G.token) return;
+    const all = [src, ...chosen];
+    const off = all.find((o, i) => dist(o.at, r.waypoints[i + 1].location) > 350);
+    const crow = [G.pos, ...all.map(o => o.at)].reduce((s, p, i, l) => i ? s + dist(l[i - 1], p) : 0, 0);
+    if (off || r.distance > crow * 4 + 2500) { W.bad.add((off || first).id); throw Object.assign(new Error('unreachable'), { skip: true }); }
+    const stops = [];
+    for (let i = 0; i < all.length; i++) stops.push(await resolveStop(all[i], r.waypoints[i + 1], i ? 'drop' : 'pickup'));
+    if (token !== G.token || G.active) return;
+    const work = r.legs.slice(1).reduce((s, l) => s + l.dist, 0), towns = new Set(stops.map(s => s.city || s.town));
+    const o = {
+      id: ++orderSeq, pickup: stops[0], stops, legs: r.legs, dist: r.distance, from: [...G.pos],
+      cross: towns.size > 1 || W.radius > CONFIG.RADII[0], pay: Math.round(13 + work / 1000 * 5.5 + r.legs[0].dist / 1000 * 1.5 + (chosen.length - 1) * 9), born: G.t, ttl: 50,
+    };
+    o.limit = timeLimit(o);
+    G.offers.push(o); G.offerFails = 0; G.recent.push(src.id); if (G.recent.length > 6) G.recent.shift();
+    G.nextOffer = G.t + (G.offers.length < 3 ? 0.5 : 9);
+    if (G.offers.length === 1) sfx.order();
+    renderOrders();
+  } catch (e) {
+    if (e.skip || e.osrm) { G.nextOffer = G.t + 1; return; }
+    if (token !== G.token) return;
+    console.warn('offer', e); G.offerFails++; G.nextOffer = G.t + Math.min(20, 3 * G.offerFails);
+    if (G.offerFails === 3) toast('שרת הניווט לא עונה כרגע. ממשיכים לנסות.', 'bad', 5000);
+    renderOrders();
+  } finally { G.making = false; }
+}
+const timeLimit = o => Math.round(o.dist / (VEHICLES[G.vehicle].max * 0.6) + 30 + o.stops.length * 14);
+
+async function acceptOffer(id) {
+  const o = G.offers.find(x => x.id === id);
+  if (!o || G.active || o.busy) return;
+  o.busy = true; renderOrders(); const token = G.token;
+  if (dist(o.from, G.pos) > 60) try {
+    const r = await osrmRoute([G.pos, ...o.stops.map(s => s.buildingLngLat)]);
+    o.legs = r.legs; o.dist = r.distance;
+  } catch (e) { console.warn('reroute', e); }
+  if (token !== G.token) return;
+  o.limit = o.left = timeLimit(o); o.warmth = 100; o.at = 0; o.picked = false; o.paid = 0;
+  G.active = o; G.offers = []; setLeg(); sfx.pickup(); renderOrders();
+}
+function setLeg() {
+  const o = G.active; route.coords = o ? o.legs[o.at].coords : []; route.at = 0; route.cum = [0];
+  for (let i = 1; i < route.coords.length; i++) route.cum.push(route.cum[i - 1] + dist(route.coords[i - 1], route.coords[i]));
+  route.t = 0; updateRoute(); if (o) world3d?.setTarget(o.stops[o.at]);
+  else world3d?.setTarget(null);
+}
+function finishOrder(good, why) {
+  const o = G.active; G.active = null; setLeg(); G.nextOffer = G.t + 1.5;
+  if (!good) { G.stars.push(o.picked ? 1.5 : 2.5); sfx.fail(); toast(why, 'bad', 4200); }
+  if (G.stars.length > 12) G.stars.shift();
+  renderOrders(); hud(true);
+  if (G.shift <= 0) endShift();
+}
+const multiplier = () => G.event ? G.event.mult : 1;
+function payDrop(speedTip) {
+  const o = G.active, n = o.stops.length - 1, frac = clamp(o.left / o.limit, 0, 1);
+  const base = o.pay / n * multiplier(), tip = (frac * 12 + o.warmth * 0.05) / n + speedTip, sum = Math.round(base + tip);
+  G.money += sum; G.count++; o.paid += sum;
+  stats.life += sum; stats.count++; saveStats();
+  G.stars.push(clamp(3 + frac * 2.2 + (o.warmth - 50) / 80, 3, 5));
+  sfx.pay(); toast(`נמסר. ${money(sum)}, מתוכם ${money(tip)} טיפ`, 'good', 3600);
+  if (o.at < o.stops.length - 1) { o.at++; setLeg(); renderOrders(); hud(true); } else finishOrder(true);
+}
+function saveStats() {
+  if (stats.day !== today()) { stats.day = today(); stats.dayBest = 0; }
+  stats.dayBest = Math.max(stats.dayBest, G.money); stats.best = Math.max(stats.best, G.money);
+  store.set('sal:stats', stats);
+}
+
+/* דלת ואינטרקום */
+const door = { code: '', typed: '', open: false, t: 0 };
+for (const k of ['1', '2', '3', '4', '5', '6', '7', '8', '9']) { const b = document.createElement('button'); b.textContent = k; b.onclick = () => doorKey(k); $('doorPad').append(b); }
+function openDoor(stop) {
+  Object.assign(door, { code: String(Math.floor(rand(100, 1000))).replace(/0/g, '7'), typed: '', open: true, t: 0 });
+  releaseKeys(); G.speed = 0;
+  $('doorTitle').textContent = stopLabel(stop, G.active.cross);
+  $('doorCode').textContent = door.code; $('doorDots').className = 'dots'; paintDots(); $('door').hidden = false; $('doorPad').firstChild.focus({ preventScroll: true });
+}
+const paintDots = () => [...$('doorDots').children].forEach((d, i) => d.classList.toggle('on', i < door.typed.length));
+function doorKey(k) {
+  if (!door.open) return;
+  sfx.key(); $('doorDots').className = 'dots'; door.typed += k; paintDots();
+  if (door.typed.length < 3) return;
+  if (door.typed === door.code) closeDoor(door.t < 4 ? 5 : door.t < 8 ? 3 : 1);
+  else { door.typed = ''; paintDots(); $('doorDots').className = 'dots err'; sfx.bump(); }
+}
+function closeDoor(tip) { if (!door.open) return; door.open = false; $('door').hidden = true; document.activeElement?.blur(); payDrop(tip); }
+$('doorLeave').onclick = () => closeDoor(0);
+
+/* ---------- מפה ---------- */
+let maplibregl, THREE, map, world3d = null, labelFont = ['Noto Sans Regular'], symbolPaint = [];
+const FOOT = 'sal-footprint';
+const EMPTY = { type: 'FeatureCollection', features: [] };
+const lineF = (coords, props = {}) => ({ type: 'Feature', properties: props, geometry: { type: 'LineString', coordinates: coords } });
+const pointF = (at, props = {}) => ({ type: 'Feature', properties: props, geometry: { type: 'Point', coordinates: at } });
+
+function setupStyle() {
+  try { map.setProjection({ type: 'mercator' }); } catch { /* ברירת המחדל */ }
+  const layers = map.getStyle().layers;
+  // תוויות בעברית בכל שכבות הסימון שמציגות שם
+  symbolPaint = [];
+  for (const l of layers) {
+    if (l.type !== 'symbol') continue;
+    const tf = l.layout?.['text-field'], txt = JSON.stringify(tf ?? '');
+    if (!tf) continue;
+    if (/name/.test(txt) && !/housenumber/.test(txt)) {
+      map.setLayoutProperty(l.id, 'text-field', ['coalesce', ['get', 'name:he'], ['get', 'name'], ['get', 'name:latin']]);
+      if (l['source-layer'] === 'transportation_name') { // שמות רחובות גדולים וברורים על הכביש עצמו
+        map.setLayoutProperty(l.id, 'text-size', ['interpolate', ['linear'], ['zoom'], 13, 11, 17, 15, 20, 27]);
+        map.setLayoutProperty(l.id, 'symbol-spacing', 260); map.setPaintProperty(l.id, 'text-halo-width', 2);
+      }
+      if (/Regular/.test(JSON.stringify(l.layout['text-font'] ?? ''))) labelFont = l.layout['text-font'];
+      symbolPaint.push([l.id, l.paint?.['text-color'] ?? '#333', l.paint?.['text-halo-color'] ?? '#fff', l['source-layer'] === 'transportation_name' ? 2 : l.paint?.['text-halo-width'] ?? 1]);
+    }
+  }
+  if (!Array.isArray(labelFont) || typeof labelFont[0] !== 'string') labelFont = ['Noto Sans Regular'];
+  // מבנים: שכבת extrusion קיימת או חדשה, עם גבהים אמיתיים מהאריחים
+  let ext = layers.find(l => l.type === 'fill-extrusion' && l['source-layer'] === 'building');
+  const flat = layers.find(l => l['source-layer'] === 'building');
+  const src = (ext || flat)?.source || Object.keys(map.getStyle().sources).find(s => map.getStyle().sources[s].type === 'vector');
+  const firstSymbol = layers.find(l => l.type === 'symbol')?.id;
+  if (!ext) { ext = { id: 'sal-buildings', type: 'fill-extrusion', source: src, 'source-layer': 'building', minzoom: 14, paint: {} }; map.addLayer(ext, firstSymbol); }
+  world.ext = ext.id;
+  const H = ['to-number', ['coalesce', ['get', 'render_height'], ['get', 'height'], 8], 8], B = ['to-number', ['coalesce', ['get', 'render_min_height'], ['get', 'min_height'], 0], 0];
+  map.setPaintProperty(ext.id, 'fill-extrusion-height', ['max', H, 3]);
+  map.setPaintProperty(ext.id, 'fill-extrusion-base', B);
+  map.setPaintProperty(ext.id, 'fill-extrusion-opacity', 0.96);
+  try { map.setPaintProperty(ext.id, 'fill-extrusion-vertical-gradient', true); } catch { /* לא חובה */ }
+  // טביעת רגל שטוחה ושקופה של אותם מבנים, להתנגשות מדויקת על הקרקע
+  map.addLayer({ id: FOOT, type: 'fill', source: src, 'source-layer': 'building', minzoom: 13, paint: { 'fill-opacity': 0 } }, ext.id);
+  // הכהיית קרקע לשקיעה וללילה
+  map.addLayer({ id: 'sal-dim', type: 'background', paint: { 'background-color': '#0A1024', 'background-opacity': 0, 'background-opacity-transition': { duration: 900 } } }, ext.id);
+
+  map.addSource('sal-jam', { type: 'geojson', data: EMPTY });
+  map.addSource('sal-route', { type: 'geojson', data: EMPTY });
+  map.addSource('sal-pts', { type: 'geojson', data: EMPTY });
+  const width = k => ['interpolate', ['exponential', 1.6], ['zoom'], 12, 2 * k, 16, 5 * k, 20, 26 * k];
+  const round = { 'line-cap': 'round', 'line-join': 'round' };
+  map.addLayer({ id: 'sal-jam', type: 'line', source: 'sal-jam', layout: round, paint: { 'line-color': ['match', ['get', 'lvl'], 2, '#E0314B', '#FF9A2E'], 'line-width': width(0.75), 'line-opacity': 0.72 } }, ext.id);
+  map.addLayer({ id: 'sal-route-case', type: 'line', source: 'sal-route', layout: round, paint: { 'line-color': '#04627A', 'line-width': width(0.62), 'line-opacity': 0.9 } }, ext.id);
+  map.addLayer({ id: 'sal-route', type: 'line', source: 'sal-route', layout: round, paint: { 'line-color': '#00C2E8', 'line-width': width(0.44) } }, ext.id);
+  map.addLayer({ id: 'sal-pts', type: 'circle', source: 'sal-pts', minzoom: 13, paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 13, 3, 18, 8], 'circle-color': ['match', ['get', 'k'], 'fuel', '#A85800', 'charge', '#12834E', '#00C2E8'], 'circle-stroke-color': '#fff', 'circle-stroke-width': 2, 'circle-pitch-alignment': 'map' } }, ext.id);
+  map.addLayer({ id: 'sal-pts-l', type: 'symbol', source: 'sal-pts', minzoom: 15, filter: ['!=', ['get', 'k'], 'food'], layout: { 'text-field': ['get', 'name'], 'text-font': labelFont, 'text-size': 13, 'text-offset': [0, 1.2], 'text-anchor': 'top' }, paint: { 'text-color': '#141920', 'text-halo-color': '#fff', 'text-halo-width': 1.6 } });
+  symbolPaint.push(['sal-pts-l', '#141920', '#fff', 1.6]);
+  world3d = createWorld3D(); map.addLayer(world3d.layer);
+  applyDay();
+}
+
+const DAY = {
+  noon: { dim: 0, color: '#0A1024', walls: ['#FFF9F0', '#F4EADC', '#DFE8EF'], light: { color: '#ffffff', intensity: 0.2, position: [1.3, 215, 32] }, sky: ['#6FB9E8', '#DCEFF8'], sun: [0xffffff, 3.2, [40, 90, 30]], amb: [0xdff1ff, 0xb8ae9c, 2.2], icon: 'i-sun', name: 'צהריים' },
+  sunset: { dim: 0.3, color: '#4A1F3C', walls: ['#F0CDB4', '#E2BBA8', '#C9AAB6'], light: { color: '#FFD9B8', intensity: 0.26, position: [1.4, 275, 72] }, sky: ['#5B5C9E', '#FFB07A'], sun: [0xffa45e, 2.6, [-90, 28, 10]], amb: [0xffd2b8, 0x7a5a72, 2.1], icon: 'i-sunset', name: 'שקיעה' },
+  night: { dim: 0.68, color: '#070D20', walls: ['#3A4561', '#333D58', '#46506E'], light: { color: '#AFC3FF', intensity: 0.28, position: [1.5, 40, 40] }, sky: ['#060A18', '#1C2745'], sun: [0xa9c0ff, 0.9, [30, 80, -40]], amb: [0x8ea6e0, 0x39446a, 1.7], icon: 'i-moon', name: 'לילה' },
+};
+const world = { ext: '' };
+function applyDay() {
+  const d = DAY[G.day], night = G.day === 'night', set = (id, p, v) => { try { map.setPaintProperty(id, p, v); } catch { /* מאפיין לא נתמך בשכבה */ } };
+  set('sal-dim', 'background-color', d.color); set('sal-dim', 'background-opacity', d.dim);
+  set(world.ext, 'fill-extrusion-color', ['interpolate', ['linear'], ['to-number', ['coalesce', ['get', 'render_height'], ['get', 'height'], 8], 8], 3, d.walls[0], 18, d.walls[1], 60, d.walls[2]]);
+  map.setLight({ anchor: 'map', ...d.light });
+  try { map.setSky({ 'sky-color': d.sky[0], 'horizon-color': d.sky[1], 'fog-color': d.sky[1], 'sky-horizon-blend': 0.7, 'horizon-fog-blend': 0.6, 'fog-ground-blend': 0.6, 'atmosphere-blend': 0 }); } catch { /* שמיים לא נתמכים */ }
+  for (const [id, c, h, w] of symbolPaint) {
+    set(id, 'text-color', night ? '#EAF2FA' : c); set(id, 'text-halo-color', night ? '#0B1224' : h); set(id, 'text-halo-width', night ? 1.6 : w);
+  }
+  world3d?.setDay(d, night);
+  $('dayIcon').setAttribute('href', `#${d.icon}`);
+}
+
+/* ---------- תנועה: נגזרת מכבישים ראשיים שנטענו ---------- */
+const traffic = { slot: -1, jams: new Map() };
+function refreshTraffic() {
+  const slot = Math.floor(G.t / 150), share = G.event?.kind === 'rush' ? 0.42 : 0.22;
+  traffic.jams.clear(); const fs = [];
+  for (const r of W.roads.values()) {
+    if (!['primary', 'secondary', 'trunk'].includes(r.cls)) continue;
+    const h = hash(`${r.id}/${slot}`); if (h > share) continue;
+    const lvl = h < share * 0.45 ? 2 : 1; traffic.jams.set(r.id, lvl); fs.push(lineF(r.pts, { lvl }));
+  }
+  traffic.slot = slot; map.getSource('sal-jam')?.setData({ type: 'FeatureCollection', features: fs });
+}
+function refreshLayers() {
+  refreshTraffic(); const fs = [];
+  for (const p of pickupList()) fs.push(pointF(p.at, { k: 'food', name: p.name }));
+  for (const s of W.stations.values()) fs.push(pointF(s.at, { k: s.fuel ? 'fuel' : 'charge', name: s.name || (s.fuel ? 'תחנת דלק' : 'עמדת טעינה') }));
+  map.getSource('sal-pts')?.setData({ type: 'FeatureCollection', features: fs });
+}
+
+/* ---------- מסלול ---------- */
+const route = { coords: [], cum: [], at: 0, t: 0, left: 0, off: 0, next: null };
+function updateRoute() {
+  const c = route.coords;
+  if (!G.active || c.length < 2) { route.next = null; map.getSource('sal-route')?.setData(EMPTY); return; }
+  const scan = (from, to) => { let b = null; for (let i = Math.max(1, from); i < Math.min(c.length, to); i++) { const q = projectSeg(G.pos, c[i - 1], c[i]); if (!b || q.d < b.d) b = { ...q, i }; } return b; };
+  let best = scan(route.at - 3, route.at + 60);
+  if (!best || best.d > 45) { const all = scan(1, c.length); if (!best || all.d < best.d - 15) best = all; }
+  route.at = best.i; route.off = best.d;
+  const done = route.cum[best.i - 1] + (route.cum[best.i] - route.cum[best.i - 1]) * best.t;
+  route.left = route.cum[route.cum.length - 1] - done + (best.d > 15 ? best.d : 0);
+  const want = done + 28; let k = best.i; while (k < c.length - 1 && route.cum[k] < want) k++;
+  const span = route.cum[k] - route.cum[k - 1] || 1, f = clamp((want - route.cum[k - 1]) / span, 0, 1);
+  route.next = best.d > 45 ? best.at : [c[k - 1][0] + (c[k][0] - c[k - 1][0]) * f, c[k - 1][1] + (c[k][1] - c[k - 1][1]) * f];
+  map.getSource('sal-route')?.setData(lineF([best.at, ...c.slice(best.i)]));
+}
+
+/* ---------- התנגשות עם מבנים אמיתיים ---------- */
+const solid = { polys: [], t: 0, at: null, bumpT: 0 };
+function refreshSolid() {
+  const pts = [[-24, -24], [24, -24], [24, 24], [-24, 24]].map(([x, y]) => map.project([G.pos[0] + x / mLng(G.pos[1]), G.pos[1] + y / M_LAT]));
+  const xs = pts.map(p => p.x), ys = pts.map(p => p.y);
+  const feats = map.queryRenderedFeatures([[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]], { layers: [FOOT] });
+  solid.polys = [];
+  for (const f of feats) {
+    if (Number(f.properties.render_min_height ?? f.properties.min_height ?? 0) > 2.5) continue; // מעבר מתחת למבנה
+    const g = f.geometry;
+    for (const rings of g.type === 'Polygon' ? [g.coordinates] : g.type === 'MultiPolygon' ? g.coordinates : []) {
+      let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+      for (const [x, y] of rings[0]) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+      solid.polys.push({ rings, x0, y0, x1, y1 });
+    }
+  }
+  solid.t = G.t; solid.at = [...G.pos];
+}
+function polyAt(p) {
+  for (const o of solid.polys) {
+    if (p[0] < o.x0 || p[0] > o.x1 || p[1] < o.y0 || p[1] > o.y1) continue;
+    let inside = false;
+    for (const r of o.rings) for (let i = 0, j = r.length - 1; i < r.length; j = i++)
+      if ((r[i][1] > p[1]) !== (r[j][1] > p[1]) && p[0] < (r[j][0] - r[i][0]) * (p[1] - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) inside = !inside;
+    if (inside) return o;
+  }
+  return null;
+}
+function nearestEdge(p, poly) {
+  let best = null;
+  for (const r of poly.rings) for (let i = 1; i < r.length; i++) { const q = projectSeg(p, r[i - 1], r[i]); if (!best || q.d < best.d) best = { ...q, a: r[i - 1], b: r[i] }; }
+  return best;
+}
+function stepRider(dir, meters, dt) {
+  const next = move(G.pos, dir, meters), probe = move(next, dir, Math.sign(meters) * 1.1), hit = polyAt(next) || polyAt(probe);
+  if (!hit) { G.pos = next; return; }
+  const near = nearestRoad(G.pos);
+  if (near && near.d < 2.5 && near.road.cls !== 'pedestrian') { G.pos = next; return; } // כביש ממופה שעובר דרך מבנה (מעבר מקורה)
+  if (polyAt(G.pos)) { // נקלענו פנימה: דחיפה עדינה החוצה
+    const e = nearestEdge(G.pos, polyAt(G.pos)), out = move(e.at, bearingTo(G.pos, e.at), 1.6);
+    G.pos = polyAt(out) ? next : out; G.speed *= 0.6; return;
+  }
+  const e = nearestEdge(probe, hit), wall = bearingTo(e.a, e.b), along = Math.cos(angDiff(dir, wall) * RAD);
+  const slide = along >= 0 ? wall : wall + 180, k = Math.abs(along);
+  if (G.t - solid.bumpT > 0.5) { if (Math.abs(G.speed) > 3) sfx.bump(); solid.bumpT = G.t; }
+  const side = move(G.pos, slide, Math.abs(meters) * k * 0.9);
+  if (k < 0.4 || polyAt(side) || polyAt(move(side, slide, 1))) { G.speed = -Math.sign(G.speed || 1) * Math.min(3, Math.abs(G.speed) * 0.35 + 0.6); return; }
+  G.pos = side; G.speed -= G.speed * (1 - k) * Math.min(1, dt * 7);
+  if (meters > 0) G.heading += clamp(angDiff(G.heading, slide), -110 * dt, 110 * dt);
+}
+
+/* ---------- Three.js: רוכב, כלי רכב, מכוניות וסימוני יעד ---------- */
+function createWorld3D() {
+  const T = THREE, scene = new T.Scene(), camera = new T.Camera();
+  let renderer = null, glRef = null;
+  const mat = (color, o = {}) => new T.MeshStandardMaterial({ color, roughness: 0.62, metalness: 0.05, ...o });
+  const M = { brand: mat(0x00C2E8, { roughness: 0.45, emissive: 0x00C2E8, emissiveIntensity: 0.3 }), brandD: mat(0x0090B0), dark: mat(0x1b2129), grey: mat(0x78828d, { metalness: 0.5, roughness: 0.35 }), white: mat(0xf6f8fa), skin: mat(0xc98f68), cloth: mat(0x26303b), jeans: mat(0x3a5276), body: mat(0xf2f4f6, { roughness: 0.3 }), red: mat(0xff3344, { emissive: 0xff2030, emissiveIntensity: 0.9 }), lamp: mat(0xfff6d8, { emissive: 0xffeeb0, emissiveIntensity: 1 }) };
+  const add = (p, geo, m, x = 0, y = 0, z = 0) => { const o = new T.Mesh(geo, m); o.position.set(x, y, z); p.add(o); return o; };
+  const box = (w, h, d) => new T.BoxGeometry(w, h, d);
+  const V = (x, y, z) => new T.Vector3(x, y, z), up = V(0, 1, 0);
+  const tube = (p, a, b, r, m) => { const d = b.clone().sub(a), o = add(p, new T.CylinderGeometry(r, r, d.length(), 8), m); o.position.copy(a).add(b).multiplyScalar(0.5); o.quaternion.setFromUnitVectors(up, d.normalize()); return o; };
+  const joint = (p, a, b, c, r, m) => { tube(p, a, b, r, m); tube(p, b, c, r * 0.9, m); add(p, new T.SphereGeometry(r, 10, 8), m, b.x, b.y, b.z); };
+
+  // קדימה = -z, למעלה = +y
+  const wheel = (p, z, R, w, spokes) => {
+    const g = new T.Group(); g.position.set(0, R, z); p.add(g);
+    add(g, new T.TorusGeometry(R - w, w, 8, 26), M.dark).rotation.y = Math.PI / 2;
+    const hub = add(g, new T.CylinderGeometry(R * 0.18, R * 0.18, w * 2.4, 10), M.grey); hub.rotation.z = Math.PI / 2;
+    for (let i = 0; i < spokes; i++) add(g, box(0.02, (R - w) * 2, 0.025), M.grey).rotation.x = i * Math.PI / spokes;
+    g.userData.R = R; return g;
+  };
+  function torso(p, hip, neck, handL, handR, mTop = M.cloth) {
+    const g = new T.Group(), d = neck.clone().sub(hip); g.position.copy(hip); g.quaternion.setFromUnitVectors(up, d.clone().normalize()); p.add(g);
+    const L = d.length(); const c = add(g, new T.CapsuleGeometry(0.17, L * 0.62, 6, 14), mTop, 0, L * 0.5, 0); c.scale.set(1.15, 1, 0.8);
+    // תיק המשלוחים
+    const bag = new T.Group(); bag.position.set(0, L * 0.6, 0.39); g.add(bag);
+    add(bag, box(0.56, 0.58, 0.44), M.brand); add(bag, box(0.58, 0.06, 0.46), M.brandD, 0, 0.29, 0);
+    add(bag, box(0.4, 0.09, 0.012), M.white, 0, 0.02, 0.226); add(bag, box(0.012, 0.09, 0.3), M.white, 0.286, 0.02, 0); add(bag, box(0.012, 0.09, 0.3), M.white, -0.286, 0.02, 0);
+    add(bag, box(0.2, 0.05, 0.012), M.red, 0, -0.19, 0.226);
+    // ראש וקסדה
+    const h = add(p, new T.SphereGeometry(0.125, 16, 12), M.skin, neck.x, neck.y + 0.16, neck.z - 0.02);
+    const helm = add(p, new T.SphereGeometry(0.165, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.58), M.brand, h.position.x, h.position.y + 0.02, h.position.z); helm.scale.z = 1.12; helm.rotation.x = 0.08;
+    add(p, box(0.24, 0.03, 0.1), M.brandD, 0, h.position.y + 0.03, h.position.z - 0.17);
+    for (const [s, hand] of [[-1, handL], [1, handR]]) {
+      const sh = neck.clone().add(V(0.2 * s, -0.08, 0.02)), el = sh.clone().lerp(hand, 0.5).add(V(0.07 * s, -0.1, 0.02));
+      joint(p, sh, el, hand, 0.052, mTop); add(p, new T.SphereGeometry(0.055, 8, 8), M.dark, hand.x, hand.y, hand.z);
+    }
+  }
+  const builders = {
+    bike(g) {
+      const w = [wheel(g, -0.58, 0.35, 0.035, 4), wheel(g, 0.56, 0.35, 0.035, 4)], bb = V(0, 0.32, 0.08), seat = V(0, 0.82, 0.24), head = V(0, 0.86, -0.38);
+      tube(g, V(0, 0.35, 0.56), bb, 0.022, M.white); tube(g, V(0, 0.35, 0.56), seat, 0.02, M.white); tube(g, bb, seat, 0.026, M.white); tube(g, bb, head, 0.04, M.white); tube(g, V(0, 0.78, 0.2), head, 0.028, M.white); tube(g, head, V(0, 0.35, -0.58), 0.026, M.dark);
+      const bat = add(g, box(0.09, 0.42, 0.11), M.dark, 0, 0.57, -0.17); bat.rotation.x = -0.7;
+      tube(g, seat, V(0, 0.93, 0.27), 0.018, M.grey); add(g, box(0.17, 0.06, 0.27), M.dark, 0, 0.95, 0.27);
+      tube(g, head, V(0, 1.04, -0.33), 0.02, M.grey); tube(g, V(-0.31, 1.06, -0.3), V(0.31, 1.06, -0.3), 0.017, M.dark);
+      add(g, new T.SphereGeometry(0.055, 10, 8), M.lamp, 0, 0.93, -0.47); add(g, box(0.08, 0.05, 0.03), M.red, 0, 0.8, 0.36);
+      torso(g, V(0, 1.02, 0.26), V(0, 1.55, 0.02), V(-0.29, 1.08, -0.29), V(0.29, 1.08, -0.29));
+      const crank = new T.Group(); crank.position.copy(bb); g.add(crank); // רגליים מדוושות
+      const legs = [-1, 1].map(s => ({ s, a: tube(g, V(0, 0, 0), V(0, 0.44, 0), 0.075, M.jeans), b: tube(g, V(0, 0, 0), V(0, 0.44, 0), 0.058, M.jeans), f: add(g, box(0.09, 0.07, 0.23), M.white) }));
+      const setTube = (o, a, b) => { const d = b.clone().sub(a); o.position.copy(a).add(b).multiplyScalar(0.5); o.scale.y = d.length() / 0.44; o.quaternion.setFromUnitVectors(up, d.normalize()); };
+      const pedal = ph => { for (const l of legs) { const an = ph + (l.s > 0 ? Math.PI : 0), hip = V(0.1 * l.s, 1.0, 0.24), ft = V(0.12 * l.s, 0.36 + Math.sin(an) * 0.16, 0.06 + Math.cos(an) * 0.16), kn = hip.clone().lerp(ft, 0.5).add(V(0.02 * l.s, 0.1, -0.24)); setTube(l.a, hip, kn); setTube(l.b, kn, ft); l.f.position.set(ft.x, ft.y - 0.03, ft.z - 0.05); } };
+      pedal(0); return { wheels: w, pedal, lamp: V(0, 0.93, -0.5) };
+    },
+    scooter(g) {
+      const w = [wheel(g, -0.55, 0.13, 0.035, 0), wheel(g, 0.5, 0.13, 0.035, 0)];
+      add(g, box(0.21, 0.07, 0.86), M.dark, 0, 0.19, 0.04); add(g, box(0.17, 0.012, 0.7), M.brand, 0, 0.231, 0.06);
+      tube(g, V(0, 0.18, -0.52), V(0, 1.13, -0.38), 0.03, M.dark); tube(g, V(-0.27, 1.14, -0.37), V(0.27, 1.14, -0.37), 0.018, M.grey); add(g, box(0.1, 0.03, 0.08), M.grey, 0, 1.17, -0.38);
+      add(g, new T.SphereGeometry(0.045, 10, 8), M.lamp, 0, 1.06, -0.43); add(g, box(0.1, 0.04, 0.03), M.red, 0, 0.27, 0.48); const fender = add(g, box(0.09, 0.02, 0.22), M.dark, 0, 0.29, 0.46); fender.rotation.x = -0.25;
+      torso(g, V(0, 1.04, 0.1), V(0, 1.62, 0.02), V(-0.24, 1.17, -0.35), V(0.24, 1.17, -0.35));
+      joint(g, V(-0.09, 1.06, 0.1), V(-0.1, 0.67, -0.02), V(-0.05, 0.3, -0.06), 0.075, M.jeans); joint(g, V(0.09, 1.06, 0.1), V(0.1, 0.66, 0.1), V(0.05, 0.3, 0.28), 0.075, M.jeans);
+      add(g, box(0.1, 0.09, 0.26), M.white, -0.05, 0.275, -0.1); add(g, box(0.1, 0.09, 0.26), M.white, 0.05, 0.275, 0.24);
+      return { wheels: w, lamp: V(0, 1.06, -0.46) };
+    },
+    moped(g) {
+      const w = [wheel(g, -0.68, 0.25, 0.075, 2), wheel(g, 0.6, 0.25, 0.085, 2)];
+      add(g, box(0.36, 0.1, 0.62), M.dark, 0, 0.33, -0.06); const rear = add(g, new T.CapsuleGeometry(0.2, 0.52, 6, 14), M.body, 0, 0.56, 0.47); rear.rotation.x = Math.PI / 2; rear.scale.set(1, 1, 1.05);
+      const seat = add(g, box(0.32, 0.12, 0.74), M.dark, 0, 0.79, 0.4); seat.rotation.x = -0.04;
+      const sh = add(g, box(0.44, 0.62, 0.09), M.body, 0, 0.62, -0.45); sh.rotation.x = 0.26; const f = add(g, box(0.2, 0.07, 0.42), M.body, 0, 0.5, -0.68); f.rotation.x = 0.1;
+      tube(g, V(0, 0.85, -0.44), V(0, 0.25, -0.68), 0.045, M.grey); add(g, box(0.28, 0.2, 0.2), M.body, 0, 1.0, -0.44); tube(g, V(-0.34, 1.05, -0.38), V(0.34, 1.05, -0.38), 0.022, M.dark);
+      add(g, new T.SphereGeometry(0.085, 12, 10), M.lamp, 0, 1.0, -0.53); add(g, box(0.22, 0.07, 0.04), M.red, 0, 0.67, 0.9); tube(g, V(0.19, 0.25, 0.25), V(0.21, 0.32, 0.86), 0.05, M.grey);
+      for (const s of [-1, 1]) { tube(g, V(0.3 * s, 1.05, -0.38), V(0.4 * s, 1.27, -0.4), 0.01, M.dark); add(g, box(0.13, 0.08, 0.02), M.dark, 0.41 * s, 1.3, -0.4); }
+      torso(g, V(0, 0.9, 0.24), V(0, 1.48, 0.12), V(-0.31, 1.08, -0.35), V(0.31, 1.08, -0.35));
+      for (const s of [-1, 1]) { joint(g, V(0.1 * s, 0.92, 0.2), V(0.17 * s, 0.84, -0.22), V(0.14 * s, 0.44, -0.14), 0.08, M.jeans); add(g, box(0.1, 0.09, 0.27), M.white, 0.14 * s, 0.42, -0.2); }
+      return { wheels: w, lamp: V(0, 1.0, -0.58) };
+    },
+  };
+
+  const rider = new T.Group(), yaw = new T.Group(), roll = new T.Group(); rider.add(yaw); yaw.add(roll); scene.add(rider);
+  const models = {};
+  for (const k of Object.keys(builders)) { const g = new T.Group(); models[k] = { g, ...builders[k](g) }; roll.add(g); }
+
+  const canvasTex = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t; };
+  const flat = (geo, map, o = {}) => { const m = new T.Mesh(geo, new T.MeshBasicMaterial({ map, transparent: true, depthWrite: false, side: T.DoubleSide, ...o })); m.rotation.x = -Math.PI / 2; return m; };
+  const shadow = flat(new T.PlaneGeometry(1.5, 2.6), canvasTex(64, 64, (c) => { const g = c.createRadialGradient(32, 32, 4, 32, 32, 32); g.addColorStop(0, 'rgba(0,0,0,.55)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(0, 0, 64, 64); })); shadow.position.y = 0.02; shadow.renderOrder = 1; yaw.add(shadow);
+  // אלומת פנס: כתם אור על הכביש וחרוט דק באוויר
+  const beamTex = canvasTex(128, 256, (c, w, h) => { const im = c.createImageData(w, h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const f = 1 - y / h, half = 0.07 + f * 0.42, u = Math.abs(x / w - 0.5) / half, a = Math.max(0, 1 - u * u) * Math.pow(1 - f, 1.3) * Math.min(1, f * 14), i = (y * w + x) * 4; im.data[i] = 255; im.data[i + 1] = 238; im.data[i + 2] = 190; im.data[i + 3] = 255 * a; } c.putImageData(im, 0, 0); });
+  const beam = flat(new T.PlaneGeometry(9, 17), beamTex, { blending: T.AdditiveBlending }); beam.position.set(0, 0.05, -9); beam.renderOrder = 2; yaw.add(beam);
+  const coneGeo = new T.ConeGeometry(1.1, 6, 20, 1, true); coneGeo.translate(0, -3, 0); coneGeo.rotateX(Math.PI / 2 - 0.13);
+  const cone = new T.Mesh(coneGeo, new T.MeshBasicMaterial({ color: 0xffeebb, transparent: true, opacity: 0.1, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending })); cone.renderOrder = 3; roll.add(cone);
+
+  // חץ הכוונה מעל הרוכב
+  const arrow = new T.Group(); rider.add(arrow);
+  { const s = new T.Shape(); s.moveTo(0, 0.62); s.lineTo(0.46, -0.42); s.lineTo(0, -0.16); s.lineTo(-0.46, -0.42); s.closePath(); const g = new T.ExtrudeGeometry(s, { depth: 0.12, bevelEnabled: false }); g.rotateX(-Math.PI / 2);
+    const m = new T.Mesh(g, new T.MeshBasicMaterial({ color: 0x00C2E8, depthTest: false, transparent: true })); m.renderOrder = 21; const o = new T.Mesh(g, new T.MeshBasicMaterial({ color: 0xffffff, depthTest: false, transparent: true })); o.scale.set(1.28, 1, 1.28); o.position.y = -0.06; o.renderOrder = 20; arrow.add(o, m); arrow.position.y = 2.6; }
+
+  // משואה: עמוד אור במבנה האמיתי וטבעת בנקודת העצירה בכביש
+  const fade = canvasTex(4, 128, (c, w, h) => { const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(255,255,255,.85)'); c.fillStyle = g; c.fillRect(0, 0, w, h); });
+  const icon = (kind, color) => canvasTex(160, 160, (c) => {
+    c.fillStyle = '#fff'; c.beginPath(); c.arc(80, 80, 76, 0, 7); c.fill(); c.fillStyle = color; c.beginPath(); c.arc(80, 80, 66, 0, 7); c.fill();
+    c.strokeStyle = c.fillStyle = '#fff'; c.lineWidth = 9; c.lineJoin = c.lineCap = 'round';
+    if (kind === 'pickup') { c.beginPath(); c.moveTo(52, 66); c.lineTo(108, 66); c.lineTo(114, 116); c.lineTo(46, 116); c.closePath(); c.stroke(); c.beginPath(); c.arc(80, 64, 18, Math.PI, 0); c.stroke(); }
+    else if (kind === 'drop') { c.beginPath(); c.moveTo(42, 82); c.lineTo(80, 48); c.lineTo(118, 82); c.moveTo(54, 76); c.lineTo(54, 116); c.lineTo(106, 116); c.lineTo(106, 76); c.moveTo(80, 116); c.lineTo(80, 92); c.stroke(); }
+    else { c.beginPath(); c.moveTo(88, 40); c.lineTo(56, 88); c.lineTo(80, 88); c.lineTo(72, 122); c.lineTo(106, 72); c.lineTo(82, 72); c.closePath(); c.fill(); }
+  });
+  const ringGeo = new T.RingGeometry(0.72, 1, 48);
+  function beacon(kind, css) {
+    const g = new T.Group(), color = new T.Color(css), basic = o => new T.MeshBasicMaterial({ color, transparent: true, depthWrite: false, side: T.DoubleSide, ...o });
+    const col = new T.Mesh(new T.CylinderGeometry(1, 1, 1, 24, 1, true), basic({ map: fade, opacity: 0.6 })); col.renderOrder = 10; g.add(col);
+    const ring = new T.Mesh(ringGeo, basic({ opacity: 0.95 })); ring.rotation.x = -Math.PI / 2; ring.renderOrder = 9; g.add(ring);
+    const sp = new T.Sprite(new T.SpriteMaterial({ map: icon(kind, css), depthTest: false, transparent: true })); sp.renderOrder = 30; g.add(sp);
+    g.visible = false; scene.add(g); return { g, col, ring, sp, stop: null };
+  }
+  const beacons = { pickup: beacon('pickup', '#00A9CC'), drop: beacon('drop', '#12834E'), station: beacon('station', '#D07A00') };
+
+  // מכוניות בפקקים, על גאומטריה של כבישים אמיתיים
+  const N = 56, carBody = new T.InstancedMesh(box(1.8, 0.62, 4.2), mat(0xffffff, { roughness: 0.35 }), N), carTop = new T.InstancedMesh(box(1.55, 0.52, 2.2), mat(0x232b35, { roughness: 0.2 }), N), carTail = new T.InstancedMesh(box(1.5, 0.13, 0.06), new T.MeshBasicMaterial({ color: 0xff3a44 }), N);
+  const paints = [0xf4f5f6, 0xc3c9cf, 0x4a5561, 0x2f5f9e, 0xa93434, 0xe6e2d8].map(c => new T.Color(c));
+  for (let i = 0; i < N; i++) carBody.setColorAt(i, paints[i % paints.length]);
+  for (const c of [carBody, carTop, carTail]) { c.frustumCulled = false; c.count = 0; scene.add(c); }
+  let lanes = []; const dummy = new T.Object3D(), mtx = new T.Matrix4();
+  function refreshCars() {
+    lanes = [];
+    for (const [id] of traffic.jams) {
+      const r = W.roads.get(id); if (!r) continue;
+      let run = 0; const cum = [0]; for (let i = 1; i < r.pts.length; i++) cum.push(run += dist(r.pts[i - 1], r.pts[i]));
+      if (run > 25 && r.pts.some((p, i) => i && projectSeg(G.pos, r.pts[i - 1], p).d < 200)) lanes.push({ r, cum, run });
+    }
+  }
+  function placeCars(o) {
+    let n = 0;
+    for (const { r, cum, run } of lanes) for (const dir of [1, -1]) {
+      const shift = (G.t * 1.3) % 13; let i = 1;
+      for (let s = shift; s < run && n < N; s += 13) {
+        while (i < cum.length - 1 && cum[i] < s) i++;
+        const a = r.pts[i - 1], b = r.pts[i], f = (s - cum[i - 1]) / (cum[i] - cum[i - 1] || 1), p = [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
+        if (dir < 0) { p[0] = a[0] + (b[0] - a[0]) * (1 - f); p[1] = a[1] + (b[1] - a[1]) * (1 - f); }
+        const h = bearingTo(a, b) + (dir < 0 ? 180 : 0), q = move(p, h + 90, 2.3), d = dist(q, o);
+        if (d > 230 || d < 4) continue;
+        const v = local(q, o);
+        dummy.position.set(v[0], 0.62, v[1]); dummy.rotation.set(0, -h * RAD, 0); dummy.updateMatrix(); carBody.setMatrixAt(n, dummy.matrix);
+        carTop.setMatrixAt(n, mtx.makeTranslation(0, 0.55, 0.2).premultiply(dummy.matrix)); carTail.setMatrixAt(n, mtx.makeTranslation(0, 0.1, 2.11).premultiply(dummy.matrix)); n++;
+      }
+    }
+    for (const c of [carBody, carTop, carTail]) { c.count = n; c.instanceMatrix.needsUpdate = true; }
+  }
+  const local = (p, o) => [(p[0] - o[0]) * mLng(o[1]), -(p[1] - o[1]) * M_LAT];
+
+  const hemi = new T.HemisphereLight(0xffffff, 0x888888, 1.6), sun = new T.DirectionalLight(0xffffff, 2.4); scene.add(hemi, sun);
+  const ghost = new T.MeshBasicMaterial({ color: 0x00C2E8, transparent: true, opacity: 0.38, depthWrite: false, depthFunc: T.GreaterDepth });
+  const proj = new T.Matrix4(), model = new T.Matrix4(), rx = new T.Matrix4().makeRotationX(Math.PI / 2);
+
+  function placeBeacon(b, stop, o, t) {
+    b.g.visible = !!stop; if (!stop) return;
+    const at = local(stop.buildingLngLat, o), rd = local(stop.roadSnapLngLat || stop.buildingLngLat, o), d = Math.hypot(at[0], at[1]), k = clamp(d / 90, 1, 9);
+    b.col.scale.set(1.5 * k, 75 + d * 0.12, 1.5 * k); b.col.position.set(at[0], b.col.scale.y / 2, at[1]);
+    const pulse = 4.2 + Math.sin(t * 4) * 0.6; b.ring.position.set(rd[0], 0.06, rd[1]); b.ring.scale.setScalar(pulse * Math.min(k, 3));
+    const s = clamp(d * 0.075, 3.2, 60); b.sp.position.set(at[0], 6 + d * 0.035 + Math.sin(t * 2.4) * 0.4, at[1]); b.sp.scale.set(s, s, 1);
+  }
+
+  const layer = {
+    id: 'sal-3d', type: 'custom', renderingMode: '3d',
+    onAdd(m, gl) { glRef = gl; renderer = new T.WebGLRenderer({ canvas: m.getCanvas(), context: gl, antialias: true }); renderer.autoClear = false; },
+    onRemove() { renderer = null; },
+    render(gl, args) {
+      if (!renderer || !G.started || G.mode === 'pick') return;
+      const o = G.pos, t = G.t, mc = maplibregl.MercatorCoordinate.fromLngLat(o, 0), s = mc.meterInMercatorCoordinateUnits();
+      // ראשית הצירים היא הרוכב, ולכן אין רעידות דיוק
+      model.makeTranslation(mc.x, mc.y, 0).scale(new T.Vector3(s, -s, s)).multiply(rx);
+      camera.projectionMatrix.copy(proj.fromArray(args.defaultProjectionData.mainMatrix).multiply(model));
+      camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+      const zoom = map.getZoom(), v = models[G.vehicle], pace = Math.abs(G.speed);
+      for (const k in models) models[k].g.visible = k === G.vehicle;
+      rider.scale.setScalar(1.85 * Math.pow(2, clamp(19.4 - zoom, 0, 7) * 0.8));
+      yaw.rotation.y = -G.heading * RAD; roll.rotation.z = -G.lean; roll.rotation.x = clamp(-G.acc * 0.006, -0.05, 0.06);
+      roll.position.y = Math.abs(Math.sin(t * (6 + pace))) * 0.018 * Math.min(1, pace / 4);
+      for (const w of v.wheels) w.rotation.x = -G.dist / w.userData.R / 1.85;
+      if (v.pedal) v.pedal(-G.dist * 0.75);
+      cone.position.copy(v.lamp); cone.scale.setScalar(G.view === 'chase' ? 1 : 0.01);
+      arrow.visible = !!route.next && G.view === 'chase';
+      if (arrow.visible) { arrow.rotation.y = -bearingTo(o, route.next) * RAD; arrow.position.y = 2.55 + Math.sin(t * 3) * 0.07; }
+      const st = G.active?.stops[G.active.at];
+      placeBeacon(beacons.pickup, st?.type === 'pickup' ? st : null, o, t); placeBeacon(beacons.drop, st?.type === 'drop' ? st : null, o, t);
+      placeBeacon(beacons.station, G.station && (G.energy < 30 || G.stationHint > t) ? { buildingLngLat: G.station.at } : null, o, t);
+      placeCars(o);
+      renderer.resetState(); renderer.setViewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
+      // מעבר ראשון: צללית תכלת של הרוכב כשבניין מסתיר אותו
+      const hidden = [hemi, sun, carBody, carTop, carTail, arrow, beam, cone, shadow, ...Object.values(beacons).map(b => b.g)], was = hidden.map(h => h.visible);
+      hidden.forEach(h => { h.visible = false; }); scene.overrideMaterial = ghost; renderer.render(scene, camera); scene.overrideMaterial = null;
+      hidden.forEach((h, i) => { h.visible = was[i]; });
+      renderer.render(scene, camera); renderer.resetState();
+    },
+  };
+  return {
+    layer, refreshCars, setTarget() { map.triggerRepaint(); },
+    setDay(d, night) {
+      sun.color.set(d.sun[0]); sun.intensity = d.sun[1]; sun.position.set(...d.sun[2]); hemi.color.set(d.amb[0]); hemi.groundColor.set(d.amb[1]); hemi.intensity = d.amb[2];
+      const dusk = G.day === 'sunset'; beam.visible = cone.visible = night || dusk; beam.material.opacity = night ? 0.6 : 0.28; cone.material.opacity = night ? 0.03 : 0.015; M.lamp.emissiveIntensity = night ? 2.4 : 0.7; shadow.visible = !night;
+    },
+  };
+}
+
+/* ---------- קלט ---------- */
+const keys = { gas: 0, brake: 0, left: 0, right: 0 };
+const KEYMAP = { KeyW: 'gas', ArrowUp: 'gas', KeyS: 'brake', ArrowDown: 'brake', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right' };
+const releaseKeys = () => { for (const k in keys) keys[k] = 0; document.querySelectorAll('#touch .on').forEach(b => b.classList.remove('on')); };
+const typing = e => /^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName || '');
+function boost() {
+  if (G.mode !== 'ride' || door.open || G.boostCd > 0) return;
+  G.boost = 1.9; G.boostCd = 6; sfx.horn();
+}
+addEventListener('keydown', e => {
+  sfx.wake();
+  if (typing(e) || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (door.open) { const d = /^(?:Digit|Numpad)([1-9])$/.exec(e.code); if (d && !e.repeat) { doorKey(d[1]); e.preventDefault(); } return; }
+  if (!$('help').hidden) { if (e.code === 'Escape') toggleHelp(false); return; }
+  if (G.mode !== 'ride') return;
+  if (KEYMAP[e.code]) { keys[KEYMAP[e.code]] = 1; e.preventDefault(); }
+  else if (e.code === 'Space') { if (!e.repeat) boost(); e.preventDefault(); }
+  else if (e.repeat) return;
+  else if (e.code === 'KeyC') toggleView(); else if (e.code === 'KeyT') nextDay(); else if (e.code === 'KeyM') toggleMute();
+});
+addEventListener('keyup', e => { if (KEYMAP[e.code]) keys[KEYMAP[e.code]] = 0; });
+addEventListener('blur', releaseKeys);
+addEventListener('pointerdown', () => sfx.wake());
+if (matchMedia('(pointer: coarse)').matches) document.body.classList.add('touch');
+addEventListener('touchstart', () => document.body.classList.add('touch'), { once: true, passive: true });
+for (const [id, k] of [['tL', 'left'], ['tR', 'right'], ['tGas', 'gas'], ['tBrake', 'brake'], ['tBoost', '']]) {
+  const b = $(id), off = () => { b.classList.remove('on'); if (k) keys[k] = 0; };
+  b.addEventListener('pointerdown', e => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch { /* מצביע סינתטי */ } b.classList.add('on'); if (k) keys[k] = 1; else boost(); });
+  for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(ev, off);
+  b.addEventListener('contextmenu', e => e.preventDefault());
+}
+
+/* ---------- לולאת המשחק ---------- */
+function physics(dt) {
+  const v = VEHICLES[G.vehicle], wet = G.event?.kind === 'rain';
+  G.boost = Math.max(0, G.boost - dt); G.boostCd = Math.max(0, G.boostCd - dt);
+  let top = v.max * (G.boost > 0 ? 1.42 : 1) * (G.jam ? 1 - (1 - v.jam) * (G.jam === 2 ? 1.2 : 0.75) : 1);
+  if (G.energy <= 0) top = Math.min(top, 3.8);
+  const gas = keys.gas || G.boost > 0 ? 1 : 0, was = G.speed;
+  if (gas && G.energy <= 0 && G.speed > top) G.speed -= 6 * dt;
+  else if (gas && G.speed < top) G.speed = Math.min(top, G.speed + v.acc * (G.boost > 0 ? 2 : 1) * (1 - Math.max(0, G.speed) / top * 0.55) * dt);
+  else if (G.speed > top) G.speed = Math.max(top, G.speed - 9 * dt);
+  if (keys.brake) G.speed = G.speed > 0 ? Math.max(0, G.speed - (wet ? 11 : 15) * dt) : Math.max(-3, G.speed - 4 * dt);
+  else if (!gas) G.speed -= Math.sign(G.speed) * Math.min(Math.abs(G.speed), (1.8 + Math.abs(G.speed) * 0.16) * dt);
+  G.acc = (G.speed - was) / Math.max(dt, 1e-3);
+  G.steer = damp(G.steer, keys.right - keys.left, 7, dt);
+  const pace = Math.abs(G.speed), grip = Math.min(1, pace / 4) * (1 - 0.42 * Math.min(1, pace / 20)) * (wet ? 0.86 : 1);
+  G.heading = (G.heading + G.steer * v.turn * grip * Math.sign(G.speed || 1) * dt + 360) % 360;
+  G.lean = damp(G.lean, G.steer * Math.min(1, pace / 9) * 0.46, 8, dt);
+  const m = G.speed * dt;
+  if (Math.abs(m) > 1e-4) {
+    if (!solid.at || G.t - solid.t > 0.14 || dist(solid.at, G.pos) > 5) refreshSolid();
+    stepRider(G.heading, m, dt); G.dist += m;
+    G.energy = Math.max(0, G.energy - Math.abs(m) / v.range * 100 * (G.boost > 0 ? 2 : 1));
+  }
+  if (!inBox(G.pos)) { G.pos = [clamp(G.pos[0], CONFIG.BBOX[0], CONFIG.BBOX[2]), clamp(G.pos[1], CONFIG.BBOX[1], CONFIG.BBOX[3])]; G.speed = 0; }
+}
+
+function camera(dt) {
+  const c = G.cam, chase = G.view === 'chase', pace = Math.abs(G.speed) / 19, short = Math.log2(clamp(innerHeight / 900, 0.5, 1.4));
+  c.zoom = damp(c.zoom, chase ? CONFIG.CHASE.zoom + short - pace * 0.45 - (G.boost > 0 ? 0.42 : 0) : CONFIG.OVERHEAD.zoom + short, 2.6, dt);
+  c.pitch = damp(c.pitch, chase ? CONFIG.CHASE.pitch + pace * 3 : CONFIG.OVERHEAD.pitch, 3, dt);
+  c.bearing += angDiff(c.bearing, chase ? G.heading : 0) * (1 - Math.exp(-(chase ? 3.4 : 2.6) * dt));
+  c.ahead = damp(c.ahead, chase ? (innerWidth > 820 ? CONFIG.CHASE.ahead : CONFIG.CHASE.aheadMobile) : 0, 3, dt);
+  map.jumpTo({ center: move(G.pos, c.bearing, c.ahead), zoom: c.zoom, pitch: c.pitch, bearing: c.bearing });
+}
+
+const tick = { slow: 0, hud: 0, route: 0 };
+function gameplay(dt) {
+  const o = G.active;
+  if (G.shift > 0) { G.shift = Math.max(0, G.shift - dt); if (!G.shift) { G.offers = []; if (o) toast('המשמרת נגמרה. סיים את המשלוח האחרון.'); else return endShift(); renderOrders(); } }
+  // אירועים: עומס צהריים ושעת גשם
+  if (G.event && G.t > G.event.end) { toast(`${G.event.name} הסתיים`); G.event = null; G.nextEvent = G.t + rand(60, 110); refreshTraffic(); }
+  else if (!G.event && G.t > G.nextEvent && G.shift > 0) {
+    G.event = Math.random() < 0.5 ? { kind: 'rush', name: 'עומס צהריים', mult: 1.5, end: G.t + 80 } : { kind: 'rain', name: 'גשם', mult: 1.4, end: G.t + 80 };
+    toast(G.event.kind === 'rush' ? 'עומס צהריים: תשלום ×1.5, יותר פקקים' : 'גשם: תשלום ×1.4, הכביש חלק והאוכל מתקרר מהר'); refreshTraffic();
+  }
+  if (door.open) { door.t += dt; if (door.t > 15) closeDoor(0); return; }
+  if (o) {
+    o.left -= dt;
+    if (o.picked) o.warmth -= dt * 100 / (o.limit * 1.15) * VEHICLES[G.vehicle].cool * (G.event?.kind === 'rain' ? 1.35 : 1);
+    if (o.left <= 0) finishOrder(false, 'הזמן נגמר. ההזמנה בוטלה.');
+    else if (o.warmth <= 0) finishOrder(false, 'האוכל התקרר. הלקוח ביטל.');
+    else {
+      const s = o.stops[o.at], d = Math.min(dist(G.pos, s.roadSnapLngLat), dist(G.pos, s.buildingLngLat));
+      G.nearStop = d < 24;
+      if (d < 24 && Math.abs(G.speed) < 4.5) {
+        G.nearStop = false;
+        if (s.type === 'pickup') { o.picked = true; o.at++; setLeg(); sfx.pickup(); toast(o.stops.length > 2 ? 'אספת הזמנה כפולה. לדרך!' : 'ההזמנה אצלך. לדרך!', 'good'); renderOrders(); hud(true); }
+        else openDoor(s);
+      }
+    }
+  } else {
+    G.nearStop = false;
+    const n = G.offers.length; G.offers = G.offers.filter(x => x.busy || G.t - x.born < x.ttl); if (G.offers.length !== n) renderOrders();
+    if (G.shift > 20 && G.offers.length < 3 && !G.making && G.t > G.nextOffer) makeOffer();
+  }
+  // טעינה ותדלוק
+  G.charging = false;
+  if (G.station && Math.abs(G.speed) < 2 && G.energy < 100 && dist(G.pos, G.station.at) < 32 && !G.nearStop) {
+    G.charging = true; const add = Math.min(100 - G.energy, 13 * dt); G.energy += add; G.money = Math.max(0, G.money - add * 0.08);
+  }
+  if (G.t - tick.route > 0.4) { tick.route = G.t; if (o) updateRoute(); }
+  if (G.t - tick.slow > 0.7) { tick.slow = G.t; slowTick(); }
+}
+
+/* תחנה: מהסוג המתאים, אחרת כל תחנה, אחרת מכולת או סופר, אחרת מרכז היישוב */
+function findStation() {
+  const fuel = VEHICLES[G.vehicle].fuel, all = [...W.stations.values()];
+  let list = all.filter(s => s.fuel === fuel); if (!list.length) list = all;
+  if (!list.length) list = [...W.pois.values()].filter(p => ['convenience', 'supermarket'].includes(p.kind));
+  if (!list.length) list = [...W.places.values()];
+  let best = null; for (const s of list) { const d = dist(s.at, G.pos); if (!best || d < best.d) best = { ...s, d }; }
+  if (best && !best.name) best.name = best.fuel ? 'תחנת דלק' : 'עמדת טעינה';
+  G.station = best;
+}
+const streetAsk = { at: null, t: -99, name: null };
+function slowTick() {
+  findStation(); world3d.refreshCars(); maybeStream();
+  if (Math.floor(G.t / 150) !== traffic.slot) refreshTraffic();
+  const r = nearestRoad(G.pos);
+  G.jam = r && r.d < 14 ? traffic.jams.get(r.road.id) || 0 : 0;
+  G.town = townAt(G.pos);
+  if (r && r.d < 24) { G.street = r.road.name; streetAsk.at = null; }
+  else if (streetAsk.at && dist(streetAsk.at, G.pos) < 70) { if (streetAsk.name !== null) G.street = streetAsk.name; }
+  else if (G.t - streetAsk.t > 7) { // אין רחוב בעל שם בנתונים שנטענו: שואלים את OSRM פעם אחת לאזור
+    const here = [...G.pos]; Object.assign(streetAsk, { at: here, t: G.t, name: null });
+    osrmNearest(here).then(w => { if (streetAsk.at === here) { streetAsk.name = w.distance < 40 && w.name ? heStreet(w.name) : ''; G.street = streetAsk.name; } }).catch(() => { if (streetAsk.at === here) streetAsk.name = ''; });
+  }
+}
+
+let lastFrame = 0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (fatal) return;
+  const dt = clamp((now - lastFrame) / 1000, 0, 0.05); lastFrame = now;
+  if (G.mode !== 'ride') return;
+  if (!$('help').hidden) return;
+  G.t += dt;
+  if (!door.open) physics(dt);
+  camera(dt); gameplay(dt); drawRain(dt);
+  if (now - tick.hud > 120) { tick.hud = now; hud(); }
+}
+
+/* גשם: שכבת Canvas קלה ושקופה */
+const rain = { drops: [], on: false };
+function drawRain(dt) {
+  const c = $('rain'), on = G.event?.kind === 'rain';
+  if (on !== rain.on) { rain.on = on; c.hidden = !on; if (on) rain.drops = Array.from({ length: 150 }, () => [Math.random(), Math.random(), rand(0.6, 1.4)]); }
+  if (!on) return;
+  if (c.width !== innerWidth || c.height !== innerHeight) { c.width = innerWidth; c.height = innerHeight; }
+  const x = c.getContext('2d'); x.clearRect(0, 0, c.width, c.height);
+  x.fillStyle = 'rgba(40,58,80,.14)'; x.fillRect(0, 0, c.width, c.height);
+  x.strokeStyle = 'rgba(205,226,242,.62)'; x.lineWidth = 1.3; x.beginPath();
+  for (const d of rain.drops) { d[1] += dt * 1.9 * d[2]; d[0] -= dt * 0.12; if (d[1] > 1) { d[1] = -0.05; d[0] = Math.random() * 1.15; } const px = d[0] * c.width, py = d[1] * c.height; x.moveTo(px, py); x.lineTo(px - 3 * d[2], py + 21 * d[2]); }
+  x.stroke();
+}
+
+/* ---------- HUD ---------- */
+const text = (id, v) => { const e = $(id); if (e.textContent !== v) e.textContent = v; };
+function hud() {
+  const o = G.active, v = VEHICLES[G.vehicle];
+  text('sMoney', money(G.money)); text('sCount', String(G.count)); text('sTime', fmtTime(G.shift)); text('sRating', rating().toFixed(1));
+  text('sEnergy', `${Math.round(G.energy)}%`); text('sEnergyL', G.charging ? 'נטען…' : v.energy); $('sEnergyBox').classList.toggle('low', G.energy < 25);
+  text('sMult', iso(`×${multiplier().toFixed(1)}`)); text('sMultL', G.event ? G.event.name : 'מכפיל'); $('sMultBox').className = `stat ${G.event ? (G.event.kind === 'rush' ? 'hot' : 'wet') : ''}`;
+  text('kmh', String(Math.round(Math.abs(G.speed) * 3.6))); $('boostBar').style.transform = `scaleX(${G.boost > 0 ? G.boost / 1.9 : 1 - G.boostCd / 6})`;
+  text('streetName', G.street ? G.street : `${NO_NAME}${G.town ? `, ליד ${G.town}` : ''}`);
+  const s = o?.stops[o.at];
+  if (s) {
+    text('tName', s.type === 'pickup' ? `איסוף: ${s.name}` : `מסירה: ${s.name || streetLabel(s)}`);
+    text('tAddr', [s.name ? stopLabel({ ...s, name: '' }, true) : s.city || s.town, s.access && `גישה מ${s.access}`].filter(Boolean).join(', '));
+    text('nDist', fmtDist(route.left)); text('nTime', fmtTime(o.left)); $('nTime').classList.toggle('low', o.left < 25);
+    text('warmTxt', o.picked ? `${Math.max(0, Math.round(o.warmth))}%` : 'עוד לא נאסף'); $('warmBar').style.transform = `scaleX(${o.picked ? clamp(o.warmth / 100, 0, 1) : 0})`;
+  } else {
+    text('tName', G.shift <= 0 ? 'המשמרת הסתיימה' : G.offers.length ? 'בחר הזמנה כדי להתחיל' : 'מחפש הזמנות בסביבה…'); text('tAddr', G.town || '');
+    text('nDist', '–'); text('nTime', '–'); $('nTime').classList.remove('low'); text('warmTxt', '–'); $('warmBar').style.transform = 'scaleX(0)';
+  }
+  let n = '';
+  if (G.charging) n = `${G.station.fuel ? 'מתדלק' : 'טוען'}: ${G.station.name}, ${Math.round(G.energy)}%`;
+  else if (G.nearStop && Math.abs(G.speed) >= 4.5) n = s?.type === 'pickup' ? 'האט כדי לאסוף' : 'האט כדי למסור';
+  else if (G.station && (G.energy < 25 || G.stationHint > G.t)) n = `${G.energy <= 0 ? `נגמר ה${v.fuel ? 'דלק' : 'חשמל'}. ` : ''}${G.station.name}: ${fmtDist(G.station.d)} ${compass(bearingTo(G.pos, G.station.at))}`;
+  else if (G.jam && Math.abs(G.speed) > 2) n = 'פקק. נסה רחוב מקביל';
+  $('notice').hidden = !n; text('notice', n);
+  document.querySelectorAll('[data-ttl]').forEach(b => { b.style.transform = `scaleX(${clamp(1 - (G.t - b.dataset.ttl) / 50, 0, 1)})`; });
+}
+const compass = b => { const d = angDiff(G.cam.bearing, b), a = Math.abs(d); return a < 35 ? 'קדימה' : a > 145 ? 'מאחור' : d > 0 ? 'מימין' : 'משמאל'; };
+
+function renderOrders() {
+  const box = $('orders'), o = G.active, li = (s, x, i) => `<li class="${s.type} ${x.at > i ? 'done' : x.at === i ? 'now' : ''}"><span>${esc(s.type === 'pickup' ? s.name : stopLabel(s, x.cross))}${s.type === 'pickup' ? `<small>${esc(stopLabel(s, x.cross))}</small>` : s.access ? `<small>גישה מ${esc(s.access)}</small>` : ''}</span></li>`;
+  if (o) {
+    box.innerHTML = `<article class="card"><header><div><h3>${o.picked ? 'בדרך ללקוח' : 'בדרך לעסק'}</h3><div class="sub">${o.stops.length > 2 ? 'הזמנה כפולה' : esc(FOOD[o.pickup.kind] || 'עסק')}</div></div><div class="pay num">${money(o.pay * multiplier())}</div></header>
+      <ul class="legs">${o.stops.map((s, i) => li(s, o, i)).join('')}</ul><footer><button class="btn small wide" data-act="show" data-i="${o.at}">הצג יעד</button></footer></article>`;
+    return;
+  }
+  const cards = G.offers.map(x => `<article class="card"><header><div><h3>${esc(x.pickup.name)}</h3><div class="sub">${esc(FOOD[x.pickup.kind] || 'עסק')}</div></div><div class="pay num">${money(x.pay)}</div></header>
+      <ul class="legs"><li class="pickup"><span>${esc(stopLabel(x.pickup, x.cross))}${x.pickup.access ? `<small>גישה מ${esc(x.pickup.access)}</small>` : ''}</span></li>${x.stops.slice(1).map(s => `<li class="drop"><span>${esc(stopLabel(s, x.cross))}${s.access ? `<small>גישה מ${esc(s.access)}</small>` : ''}</span></li>`).join('')}</ul>
+      <div class="meta"><span class="tag num">${fmtDist(x.dist)}</span><span class="tag num">${fmtTime(x.limit)} דק׳</span><span class="tag">+ טיפ</span>${x.stops.length > 2 ? '<span class="tag dbl">כפולה</span>' : ''}</div>
+      <footer><button class="btn main small" data-act="take" data-id="${x.id}" ${x.busy ? 'disabled' : ''}>${x.busy ? 'מחשב מסלול…' : 'קבל'}</button><button class="btn small" data-act="show" data-id="${x.id}" data-i="${x.stops.length - 1}">הצג יעד</button></footer>
+      <div class="ttl"><i data-ttl="${x.born}"></i></div></article>`);
+  if (!cards.length && G.started) cards.push(`<article class="card waiting">${G.offerFails > 2 ? 'שרת הניווט לא עונה. מנסים שוב.' : G.shift > 0 ? 'בודק עסקים אמיתיים ומסלולים בסביבה…' : 'אין הזמנות חדשות'}</article>`);
+  box.innerHTML = cards.join('');
+}
+$('orders').addEventListener('click', e => {
+  const b = e.target.closest('[data-act]'); if (!b) return; b.blur();
+  const o = G.active || G.offers.find(x => x.id === +b.dataset.id); if (!o) return;
+  if (b.dataset.act === 'take') acceptOffer(o.id); else preview(o.stops[+b.dataset.i]);
+});
+
+/* הצגת היעד על המפה. השעון עוצר בזמן התצוגה. */
+let previewMark = null;
+async function preview(stop) {
+  if (G.mode !== 'ride' || door.open) return;
+  G.mode = 'preview'; releaseKeys(); G.speed = 0; const token = G.token;
+  previewMark = new maplibregl.Marker({ color: stop.type === 'pickup' ? '#00A9CC' : '#12834E', scale: 1.4 }).setLngLat(stop.buildingLngLat).addTo(map);
+  toast(stop.type === 'pickup' ? `${stop.name}, ${stopLabel(stop, true)}` : stopLabel(stop, true), '', 3000);
+  const done = () => token !== G.token || G.mode !== 'preview';
+  map.flyTo({ center: stop.buildingLngLat, zoom: 18, pitch: 55, bearing: G.cam.bearing, duration: 1100 }); await sleep(3100);
+  if (!done()) { const c = G.cam; map.easeTo({ center: move(G.pos, c.bearing, c.ahead), zoom: c.zoom, pitch: c.pitch, bearing: c.bearing, duration: 800 }); await sleep(820); }
+  previewMark?.remove(); previewMark = null;
+  if (!done()) { map.stop(); G.mode = 'ride'; }
+}
+
+function toggleView() { G.view = G.view === 'chase' ? 'top' : 'chase'; $('bView').setAttribute('aria-pressed', G.view === 'top'); }
+function nextDay() { G.day = { noon: 'sunset', sunset: 'night', night: 'noon' }[G.day]; applyDay(); toast(DAY[G.day].name, '', 1400); }
+function paintMute() { $('bMute').setAttribute('aria-pressed', sfx.muted); }
+function toggleMute() { sfx.muted = !sfx.muted; store.set('sal:mute', sfx.muted); paintMute(); toast(sfx.muted ? 'הצליל כבוי' : 'הצליל פועל', '', 1400); }
+function toggleHelp(on) { $('help').hidden = !on; releaseKeys(); if (on) $('helpClose').focus(); else document.activeElement?.blur(); }
+const tool = (id, fn) => { $(id).onclick = () => { $(id).blur(); fn(); }; };
+const menu = on => { $('tools').classList.toggle('open', on); $('bMenu').setAttribute('aria-expanded', $('tools').classList.contains('open')); };
+tool('bMenu', () => menu()); $('map').addEventListener('pointerdown', () => menu(false));
+tool('bView', toggleView); tool('bDay', nextDay); tool('bMute', toggleMute); tool('bMove', openPicker); tool('bHelp', () => toggleHelp(true)); tool('sEnergyBox', () => { G.stationHint = G.t + 10; if (!G.station) toast('לא נמצאה תחנה באזור שנטען'); });
+$('helpClose').onclick = () => toggleHelp(false);
+
+/* ---------- מסך הבחירה ---------- */
+function renderVehicles() {
+  $('vehicles').innerHTML = Object.entries(VEHICLES).map(([k, v]) => `<button type="button" role="radio" data-v="${k}" aria-checked="${k === G.vehicle}" tabindex="${k === G.vehicle ? 0 : -1}"><svg class="i"><use href="#${v.icon}"/></svg>${v.name}<small>${v.note}</small></button>`).join('');
+}
+function setVehicle(k, focus) { G.vehicle = k; store.set('sal:vehicle', k); renderVehicles(); if (focus) $('vehicles').querySelector(`[data-v=${k}]`).focus(); }
+$('vehicles').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (b) setVehicle(b.dataset.v, true); });
+$('vehicles').addEventListener('keydown', e => {
+  const d = { ArrowLeft: 1, ArrowDown: 1, ArrowRight: -1, ArrowUp: -1 }[e.key]; if (!d) return; e.preventDefault();
+  const ks = Object.keys(VEHICLES); setVehicle(ks[(ks.indexOf(G.vehicle) + d + ks.length) % ks.length], true);
+});
+function renderRecords() {
+  const day = stats.day === today() ? stats.dayBest : 0;
+  $('records').innerHTML = stats.count ? `<div><b class="num">${money(day)}</b>המשמרת הטובה היום</div><div><b class="num">${money(stats.best)}</b>שיא</div><div><b class="num">${money(stats.life)}</b>סך הכול</div>` : '';
+  $('records').hidden = !stats.count;
+}
+const handlers = ['dragPan', 'dragRotate', 'scrollZoom', 'boxZoom', 'doubleClickZoom', 'touchZoomRotate', 'touchPitch', 'keyboard'];
+const interactive = on => handlers.forEach(h => map[h]?.[on ? 'enable' : 'disable']());
+function openPicker() {
+  if (door.open || !['boot', 'ride', 'summary', 'loading'].includes(G.mode)) return;
+  G.mode = 'pick'; document.body.classList.add('picking'); releaseKeys(); G.speed = 0; renderVehicles(); renderRecords();
+  $('hud').hidden = true; $('rain').hidden = true; rain.on = false; $('summary').hidden = true; $('loading').hidden = true; $('start').hidden = false;
+  $('backBtn').hidden = !G.started || G.shift <= 0; map.getCanvas().style.cursor = 'crosshair'; interactive(true); map.setVerticalFieldOfView(36.87);
+  if (G.started) map.easeTo({ center: G.pos, zoom: 14, pitch: 0, bearing: 0, duration: 900 });
+}
+function closePicker() {
+  map.stop(); document.body.classList.remove('picking'); document.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show'); $('start').hidden = true; $('hud').hidden = false; map.getCanvas().style.cursor = ''; interactive(false);
+  map.setVerticalFieldOfView(CONFIG.CHASE.fov); G.mode = 'ride'; solid.at = null; renderOrders(); hud();
+}
+$('backBtn').onclick = closePicker;
+
+const searchMsg = (t, err) => { $('searchMsg').textContent = t; $('searchMsg').className = err ? 'err' : ''; };
+let searchSeq = 0, debounce = 0;
+function showResults(list) {
+  $('results').innerHTML = list.map((r, i) => `<li><button type="button" data-i="${i}"><b>${esc(r.title)}</b><span>${esc(r.sub)}</span></button></li>`).join('');
+  $('results').onclick = e => { const b = e.target.closest('[data-i]'); if (b) { const r = list[+b.dataset.i]; $('q').value = r.title; showResults([]); startAt(r.at); } };
+}
+async function photon(q) {
+  const j = await fetchJson(`${CONFIG.PHOTON}?q=${encodeURIComponent(q)}&bbox=${CONFIG.BBOX.join(',')}&limit=6`, { timeout: 9000 });
+  const seen = new Set();
+  return (j.features || []).map(f => {
+    const p = f.properties || {}, at = f.geometry.coordinates;
+    const title = p.name || [p.street, p.housenumber].filter(Boolean).join(' ') || p.city || '';
+    return { title, at, cc: (p.countrycode || '').toLowerCase(), sub: [...new Set([p.name && p.street ? [p.street, p.housenumber].filter(Boolean).join(' ') : '', p.district, p.city, p.county, p.state])].filter(x => x && x !== title).slice(0, 3).join(', ') };
+  }).filter(r => { const k = `${r.title}|${r.sub}`; if (!r.title || seen.has(k) || !inBox(r.at) || CONFIG.OUTSIDE_COUNTRIES.includes(r.cc)) return false; seen.add(k); return true; });
+}
+$('q').addEventListener('input', () => {
+  clearTimeout(debounce); const q = $('q').value.trim(), seq = ++searchSeq; searchMsg('');
+  if (q.length < 2) { showResults([]); return; }
+  debounce = setTimeout(async () => {
+    try { const r = await photon(q); if (seq !== searchSeq) return; showResults(r); if (!r.length) searchMsg('אין הצעות. לחץ על חיפוש לבדיקה מלאה.'); }
+    catch { if (seq === searchSeq) searchMsg('ההשלמה האוטומטית לא זמינה. לחץ על חיפוש.', true); }
+  }, CONFIG.PHOTON_DEBOUNCE);
+});
+$('searchForm').addEventListener('submit', async e => {
+  e.preventDefault(); clearTimeout(debounce); const q = $('q').value.trim(), seq = ++searchSeq; if (!q) { $('q').focus(); return; }
+  searchMsg('מחפש…'); showResults([]);
+  let list = [], failed = 0;
+  if (NOMINATIM_OK) try {
+    const j = await nominatimQ.add(() => fetchJson(`${CONFIG.NOMINATIM}/search?q=${encodeURIComponent(q)}&countrycodes=il&accept-language=he&format=jsonv2&limit=6`), 5);
+    list = j.map(r => { const parts = r.display_name.split(', '); return { title: r.name || parts[0], sub: parts.filter(x => x !== (r.name || parts[0])).slice(0, 3).join(', '), at: [+r.lon, +r.lat] }; }).filter(r => inBox(r.at));
+  } catch { /* ממשיכים לשירות הבא */ }
+  if (!list.length) try { list = await photon(q); } catch { failed++; }
+  if (!list.length && seq === searchSeq) try { searchMsg('מחפש ישירות ב־OpenStreetMap…'); list = await searchPlaces(q); } catch { failed++; }
+  if (seq !== searchSeq) return;
+  searchMsg(list.length ? '' : failed === 2 ? 'שירותי החיפוש לא עונים. נסה שוב או בחר נקודה על המפה.' : 'לא נמצא מקום כזה בארץ. בדוק את האיות או בחר נקודה על המפה.', true);
+  showResults(list);
+});
+$('geoBtn').onclick = () => {
+  if (!navigator.geolocation) return searchMsg('הדפדפן לא תומך באיתור מיקום. חפש יישוב או בחר נקודה על המפה.', true);
+  $('geoBtn').disabled = true; searchMsg('מאתר אותך…');
+  navigator.geolocation.getCurrentPosition(p => {
+    $('geoBtn').disabled = false; const at = [p.coords.longitude, p.coords.latitude];
+    if (!inBox(at)) return searchMsg('נראה שאתה מחוץ לישראל. חפש יישוב או בחר נקודה על המפה.', true);
+    searchMsg(''); startAt(at);
+  }, err => {
+    $('geoBtn').disabled = false;
+    searchMsg(err.code === 1 ? 'אין הרשאה למיקום. אפשר לאשר אותה בסרגל הכתובת, או לחפש יישוב.' : 'לא הצלחנו לאתר אותך. חפש יישוב או בחר נקודה על המפה.', true);
+  }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 });
+};
+
+/* ---------- התחלת רכיבה בכל נקודה ---------- */
+async function startAt(at) {
+  if (G.mode !== 'pick') return;
+  if (!inBox(at)) { toast('הנקודה מחוץ לאזור המשחק. בחר נקודה בישראל.', 'bad'); return; }
+  const token = ++G.token; G.mode = 'loading'; interactive(false); searchSeq++; clearTimeout(debounce); showResults([]); searchMsg('');
+  $('start').hidden = true; $('loading').hidden = false; $('loadTitle').textContent = 'טוען את האזור';
+  const say = t => { $('loadText').textContent = t; }, backup = { pos: G.pos }, inShift = G.onShift && G.shift > 0;
+  G.started = false; G.active = null; G.offers = []; G.recent = []; setLeg(); clearWorld(); G.pos = [...at];
+  map.getSource('sal-jam').setData(EMPTY); map.getSource('sal-pts').setData(EMPTY);
+  map.flyTo({ center: at, zoom: 15.5, pitch: 45, duration: 2200 });
+  const fail = msg => { if (token !== G.token) return; G.token++; G.abort?.abort(new Error('cancelled')); G.pos = backup.pos; if (inShift) saveStats(); G.mode = 'loading'; openPicker(); searchMsg(msg, true); };
+  $('loadCancel').onclick = () => fail('הטעינה בוטלה.');
+  let outside = false;
+  reverse(at).then(r => {
+    const cc = r.cc; if (token !== G.token || G.mode !== 'loading') return;
+    if (CONFIG.OUTSIDE_COUNTRIES.includes(cc)) { outside = true; fail('הנקודה מחוץ לישראל. בחר נקודה אחרת.'); return; }
+    const n = r.road || r.city; if (n) $('loadTitle').textContent = n;
+  }).catch(() => { /* שם המקום הוא תוספת בלבד */ });
+  try { await loadAdaptive(at, token, say); }
+  catch (e) { console.warn(e); return fail('שרתי OpenStreetMap עמוסים כרגע. נסה שוב בעוד רגע.'); }
+  if (token !== G.token || outside) return;
+  if (!pickupList().length || dropList().length < 2) return fail('אין מספיק עסקים או כתובות ב־OpenStreetMap סביב הנקודה הזאת. בחר נקודה קרובה ליישוב.');
+  say('מצמיד אותך לכביש…');
+  let spawn = null;
+  try { const w = await osrmNearest(at, 9); if (w.distance < 1500) spawn = w.location; } catch (e) { console.warn(e); }
+  if (token !== G.token) return;
+  if (!spawn) { let b = null; for (const r of W.roads.values()) for (const p of r.pts) { const d = dist(p, at); if (!b || d < b.d) b = { d, p }; } spawn = b?.p || at; }
+  G.pos = [...spawn];
+  const near = nearestRoad(G.pos); G.heading = near && near.d < 60 ? bearingTo(near.a, near.b) : 0;
+  if (!inShift) newShift(); else toast('המשמרת ממשיכה במקום החדש');
+  Object.assign(G, { started: true, speed: 0, steer: 0, lean: 0, boost: 0, jam: 0, street: near?.d < 24 ? near.road.name : '', nextOffer: G.t, offerFails: 0 });
+  Object.assign(G.cam, { zoom: 17.4, pitch: 45, bearing: G.heading, ahead: 0 }); streetAsk.at = null; streetAsk.t = -99; stream.next = 0; G.town = townAt(G.pos);
+  $('loading').hidden = true; refreshLayers(); findStation(); closePicker();
+  if (!store.get('sal:help', false)) { store.set('sal:help', true); toast(document.body.classList.contains('touch') ? 'גז מימין, היגוי משמאל. בחר הזמנה ולדרך.' : 'רוכבים עם W A S D או החצים. רווח לטורבו.', '', 6000); }
+}
+function newShift() {
+  Object.assign(G, { onShift: true, shift: CONFIG.SHIFT_SECONDS, money: 0, count: 0, stars: [], energy: 100, event: null, nextEvent: G.t + rand(50, 80), offers: [], active: null, nextOffer: G.t, dist: 0 }); traffic.slot = -1;
+}
+function endShift() {
+  if (G.mode === 'summary') return;
+  G.mode = 'summary'; G.onShift = false; releaseKeys(); G.speed = 0; $('rain').hidden = true; rain.on = false;
+  const prev = stats.best, record = G.money > 0 && G.money >= prev; saveStats();
+  $('sumText').textContent = !G.count ? 'הפעם בלי משלוחים.' : record ? 'זו המשמרת הכי טובה שלך עד היום.' : `השיא שלך: ${money(stats.best)}`;
+  $('sumGrid').innerHTML = [[money(G.money), 'הרווחת'], [G.count, 'משלוחים'], [rating().toFixed(1), 'דירוג'], [money(stats.life), 'סך הכול']].map(([a, b]) => `<div><b class="num">${a}</b><small>${b}</small></div>`).join('');
+  $('summary').hidden = false; $('sumAgain').focus(); renderOrders(); hud();
+}
+$('sumAgain').onclick = () => { $('summary').hidden = true; newShift(); G.mode = 'ride'; renderOrders(); hud(); };
+$('sumMove').onclick = openPicker;
+
+/* ---------- אתחול ---------- */
+const blockedText = 'המשחק טוען מפה ונתונים חיים מהאינטרנט, והגישה אליהם נחסמה כאן. זה קורה בדרך כלל בתוך חלון תצוגה מקדימה.';
+async function boot() {
+  paintMute();
+  for (const href of [CONFIG.MAPLIBRE_CSS, CONFIG.FONT_CSS]) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = href; document.head.append(l); }
+  $('loading').hidden = false; $('loadTitle').textContent = 'טוען את מפת ישראל'; $('loadCancel').hidden = true;
+  const load = async urls => { let err; for (const u of urls) try { return await import(u); } catch (e) { err = e; } throw err; };
+  // import() דינמי מחזיר בדיוק את אותו namespace של  import * as maplibregl from '…',
+  // ומאפשר להציג מסך הסבר בעברית אם ה־CDN חסום (import סטטי היה משאיר דף ריק).
+  try { [maplibregl, THREE] = await Promise.all([load([CONFIG.MAPLIBRE_JS]), load(CONFIG.THREE_JS)]); }
+  catch (e) { return showStatus('אי אפשר לטעון את המשחק כאן', blockedText, e.message); }
+  try {
+    map = new maplibregl.Map({
+      container: 'map', style: CONFIG.STYLE, center: CONFIG.OVERVIEW.center, zoom: CONFIG.OVERVIEW.zoom, minZoom: 5, maxZoom: 21.5, maxPitch: 75,
+      attributionControl: { compact: true, customAttribution: 'ניווט: OSRM' }, fadeDuration: 200, canvasContextAttributes: { antialias: true, powerPreference: 'high-performance' },
+    });
+  } catch (e) { return showStatus('הדפדפן לא תומך ב־WebGL2', 'המשחק צריך האצה גרפית. הפעל אותה בהגדרות הדפדפן, או פתח ב־Chrome או Edge מעודכן.', e.message, false); }
+  let ready = false, tiles = 0, errors = 0;
+  const slow = setTimeout(() => { if (!ready) showStatus('המפה לא נטענת', blockedText, 'שרת האריחים לא ענה בזמן'); }, 45000);
+  map.on('error', e => {
+    const msg = e.error?.message || ''; console.warn('map', msg);
+    if (!ready && !e.sourceId && !e.tile && /fetch|load|HTTP|AJAX|network/i.test(msg)) { clearTimeout(slow); return showStatus('המפה לא נטענת', blockedText, msg); }
+    if ((e.sourceId || e.tile) && ++errors > 11 && !tiles && !fatal) { clearTimeout(slow); showStatus('אריחי המפה חסומים', blockedText, msg); }
+  });
+  map.on('sourcedata', e => { if (e.tile && !String(e.sourceId).startsWith('sal-')) tiles++; });
+  map.on('webglcontextlost', () => showStatus('הכרטיס הגרפי התנתק', 'לחץ על ניסיון נוסף כדי לטעון מחדש. השיאים שלך שמורים.', '', false));
+  map.on('load', () => {
+    if (fatal) return;
+    try { setupStyle(); } catch (e) { console.error(e); return showStatus('סגנון המפה השתנה', 'לא הצלחנו להכין את המפה התלת־ממדית.', e.message, false); }
+    ready = true; clearTimeout(slow);
+    $('loading').hidden = true; $('loadCancel').hidden = false; $('loadText').textContent = '';
+    const wide = innerWidth > 820, b = CONFIG.BBOX;
+    map.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: wide ? { top: 24, bottom: 24, left: 24, right: 440 } : { top: 20, bottom: innerHeight * 0.5, left: 20, right: 20 }, duration: 0 });
+    map.on('click', e => { if (G.mode === 'pick') startAt([e.lngLat.lng, e.lngLat.lat]); });
+    openPicker(); requestAnimationFrame(t => { lastFrame = t; frame(t); });
+  });
+}
+boot();
+</script>
+</body>
+</html>
