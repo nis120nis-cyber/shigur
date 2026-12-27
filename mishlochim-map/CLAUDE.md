@@ -81,6 +81,7 @@ VITE_SATELLITE_MAX_ZOOM=15
 | דמות השליח, כלי הרכב, הלקוח והדלת | `src/map/courier.js` |
 | מחירים ואפקט של שדרוגים, רשימת צבעים | `src/game/upgrades.js` |
 | ההליכה לדלת: קצב, זווית צילום, שלבים | `src/game/handoff.js` (התנועה), `placeWalk` ב־`src/map/rider3d.js` (הציור) |
+| נהיגה אוטומטית כשהדף ברקע | `payDebt` ב־`src/game/gameLoop.js` |
 | הסמן במבט מלמעלה | `drawRider` ב־`src/map/overlayRenderer.js` |
 | זום והטיה | `CAMERA` ב־`src/config.js` |
 | אורך משמרת ומרחק מסירה | `CONFIG` ב־`src/config.js` |

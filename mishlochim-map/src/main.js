@@ -16,7 +16,7 @@ import { R, setLeg } from './game/route.js';
 import { releaseKeys, keys, stick } from './game/vehicles.js';
 import { handoff, skipWalk } from './game/handoff.js';
 import { hooks, FOOD, cancelOrder, acceptOffer, deliver, stop } from './game/orders.js';
-import { startLoop, resetTicks, worldChanged, ui, step } from './game/gameLoop.js';
+import { startLoop, resetTicks, worldChanged, ui, step, autoRuns } from './game/gameLoop.js';
 import { initSheet, renderSheet, openTab, sheet, actions, loadingText } from './ui/bottomSheet.js';
 import { initHud, tickHud, renderOffer, showArrive, hideArrive, showPaid, showSummary, showSetup, walkCard, openShop, drawCredit, on, closeSearch } from './ui/hud.js';
 import { $, bearingTo, dist, fetchJson, inBox, rand, toast } from './util.js';
@@ -64,7 +64,7 @@ Object.assign(hooks, {
 });
 Object.assign(actions, { locate, shop: openShop, cancel: cancelOrder, endShift() { if (G.active) toast('מסיימים קודם את המשלוח הפעיל'); else endShift(); } });
 Object.assign(on, { place: startAt, newShift, move() { G.mode = 'pick'; renderSheet(); flyTo(G.pos, { zoom: 13 }); }, vehicle: () => renderSheet(), provider: () => refreshGoogle(G.pos).then(() => G.mode === 'ride' && worldChanged()) });
-ui.tick = tickHud; ui.paused = () => $('garage').open || $('shop').open;
+ui.tick = tickHud; ui.paused = () => ($('garage').open || $('shop').open) && !autoRuns(); // נהיגה אוטומטית ממשיכה מאחורי החלון
 
 initSheet(); initHud(); initOverlay($('overlay')); startLoop($('stage'));
 if (ENV.googleKey) boot('google'); else boot('maplibre');
