@@ -1,12 +1,11 @@
-/* שכבת הציור שמעל המפה: מסלול, תנועה, סיכות, השליח, טבעות וגשם.
+/* שכבת הציור שמעל המפה: מסלול, תנועה, סיכות, הנקודה הכחולה, טבעות וגשם.
    בכל פריים מודדים ארבע נקודות דרך המפה ובונים מהן הומוגרפיה, כך שהציור צמוד גם בהטיה ובסיבוב. */
-import { COLORS, ROUTE_STYLE, TRAFFIC } from '../config.js';
+import { COLORS, ROUTE_STYLE, TRAFFIC, VEHICLES } from '../config.js';
 import { G } from '../game/state.js';
 import { W } from '../geo/osmService.js';
 import { R } from '../game/route.js';
 import { cars, jams } from './traffic.js';
 import { map, camera, mpp } from './mapController.js';
-import { drawRider } from './rider.js';
 import { iconPath } from '../ui/icons.js';
 import { clamp, dist, move, lerpPt } from '../util.js';
 
@@ -83,7 +82,7 @@ function drawPins() {
   pins.shown = []; if (pins.hot) for (const s of pins.spots) { const p = P(s.at); if (!on(p, 160)) continue; const r = clamp(170 * scaleAt(s.at), 26, 240) * (0.94 + 0.06 * Math.sin(time * 2)), g = x.createRadialGradient(p[0], p[1], 0, p[0], p[1], r); g.addColorStop(0, `rgba(255,110,40,${clamp(0.28 + s.n * 0.02, 0, 0.55)})`); g.addColorStop(1, 'rgba(255,110,40,0)'); x.fillStyle = g; x.beginPath(); x.arc(p[0], p[1], r, 0, 7); x.fill(); }
   if (zoom < 13.8) return; const taken = new Set(), cell = zoom > 17 ? 38 : 46, busy = !!G.active, r = clamp(8 + (zoom - 14) * 1.5, 8, 13.5); const stops = busy ? new Set(G.active.stops.map(s => s.id)) : null, me = P(G.pos);
   for (const o of pins.list) {
-    if (!allowed(o.type) || stops?.has(o.id)) continue; const p = P(o.at); if (!on(p, 10) || (me && G.mode === 'ride' && Math.hypot(p[0] - me[0], p[1] - me[1]) < 40)) continue; const k = `${Math.floor(p[0] / cell)},${Math.floor(p[1] / cell)}`; if (taken.has(k) || pins.shown.length > 70) continue; taken.add(k); pin(p, COLORS.pin[o.type], o.type, r, busy ? 0.72 : 1); pins.shown.push({ o, p });
+    if (!allowed(o.type) || stops?.has(o.id)) continue; const p = P(o.at); if (!on(p, 10) || (me && G.mode === 'ride' && Math.hypot(p[0] - me[0], p[1] - me[1]) < 30)) continue; const k = `${Math.floor(p[0] / cell)},${Math.floor(p[1] / cell)}`; if (taken.has(k) || pins.shown.length > 70) continue; taken.add(k); pin(p, COLORS.pin[o.type], o.type, r, busy ? 0.72 : 1); pins.shown.push({ o, p });
   }
 }
 export const hitPin = px => pins.shown.map(s => ({ ...s, d: Math.hypot(s.p[0] - px[0], s.p[1] - px[1]) })).filter(s => s.d < 22).sort((a, b) => a.d - b.d)[0]?.o || null;
@@ -103,7 +102,20 @@ function drawStops() {
 }
 
 /* ---------- הרוכב ---------- */
-function drawCourier() { if (G.mode !== 'ride' && G.mode !== 'loading') return; if (on(P(G.pos), 120)) drawRider(x, { P, angle: screenAngle, squash, zoom, ring, time }); }
+const wake = [];
+export function tickWake(dt) { for (const p of wake) p.life -= dt * 1.9; while (wake.length && wake[0].life <= 0) wake.shift(); if (G.boost > 0 && G.speed > 3) { const b = wake[wake.length - 1]; if (!b || dist(b.at, G.pos) > 1.4) wake.push({ at: [...G.pos], life: 1 }); } }
+function silhouette(kind, lean) { // מבט מלמעלה, חזית לכיוון ימין
+  const L = kind === 'moped' ? 23 : 21; x.lineCap = 'round'; x.strokeStyle = '#17202A'; x.lineWidth = kind === 'moped' ? 4.6 : 2.6; x.beginPath(); x.moveTo(-L / 2, 0); x.lineTo(L / 2, 0); x.stroke(); x.lineWidth = 2; x.beginPath(); x.moveTo(L * 0.3, -5.5); x.lineTo(L * 0.3, 5.5); x.stroke(); x.translate(0, lean * 3);
+  x.fillStyle = '#FFFFFF'; pill(-3.5, -5.5, 8, 11, 4); x.fill(); x.fillStyle = COLORS.brand; pill(-10.5, -5, 8.5, 10, 2.2); x.fill(); x.strokeStyle = '#FFFFFF'; x.lineWidth = 1.2; x.stroke(); x.fillStyle = '#17202A'; x.beginPath(); x.arc(2.6, 0, 3.7, 0, 7); x.fill();
+}
+function drawRider() {
+  if (G.mode !== 'ride' && G.mode !== 'loading') return; const p = P(G.pos); if (!on(p, 90)) return; const a = screenAngle(G.pos, G.heading), pace = clamp(Math.abs(G.speed) / 12, 0, 1), boost = G.boost > 0, color = boost ? COLORS.boost : VEHICLES[G.vehicle].color, sq = squash();
+  for (const s of wake) { const q = P(s.at); if (!q) continue; x.globalAlpha = s.life * 0.4; x.fillStyle = COLORS.boost; x.beginPath(); x.arc(q[0], q[1], 4 + s.life * 8, 0, 7); x.fill(); } x.globalAlpha = 1;
+  if (G.horn > 0) ring(p, COLORS.boost, 20 + (1 - G.horn) * 60, G.horn * 0.8);
+  x.save(); x.translate(p[0], p[1]); x.scale(1, sq); x.rotate(a); const len = 78 + pace * 26, half = 0.52 - pace * 0.1, g = x.createRadialGradient(0, 0, 8, 0, 0, len); g.addColorStop(0, `${color}B8`); g.addColorStop(0.55, `${color}55`); g.addColorStop(1, `${color}00`); x.fillStyle = g; x.beginPath(); x.moveTo(0, 0); x.arc(0, 0, len, -half, half); x.closePath(); x.fill(); x.restore();
+  const bounce = Math.sin(time * 13) * pace * 0.6, r = 18; x.save(); x.translate(p[0], p[1] + bounce); x.shadowColor = 'rgba(8,20,40,.45)'; x.shadowBlur = 9; x.shadowOffsetY = 3; x.fillStyle = '#FFFFFF'; x.beginPath(); x.arc(0, 0, r, 0, 7); x.fill(); x.shadowColor = 'transparent'; x.fillStyle = color; x.beginPath(); x.arc(0, 0, r - 3.5, 0, 7); x.fill();
+  x.rotate(a + G.lean * 0.25); silhouette(G.vehicle, G.lean); x.restore();
+}
 
 /* ---------- גשם ---------- */
 const drops = Array.from({ length: 90 }, () => ({ x: Math.random(), y: Math.random(), v: 0.8 + Math.random() * 0.6 }));
@@ -112,7 +124,7 @@ function drawRain() { if (G.event?.kind !== 'rain' || G.mode !== 'ride') return;
 export function drawOverlay() {
   if (!cv || !w) return; time = performance.now() / 1000; fresh.drawn = true; x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, w, h); if (!calibrate()) return;
   x.save(); x.beginPath(); x.rect(0, 0, w, h - 24); x.clip(); // 24 הפיקסלים התחתונים שמורים ללוגו ולקרדיטים של המפה
-  drawJams(); drawRoute(); drawTraffic(); drawPins(); drawStops(); drawCourier(); drawRain(); x.restore();
+  drawJams(); drawRoute(); drawTraffic(); drawPins(); drawStops(); drawRider(); drawRain(); x.restore();
 }
 /* נקודה לאורך קו, לשימוש בציור ובנהיגה האוטומטית */
 export const alongLine = (coords, cum, s) => { let i = 1; while (i < cum.length - 1 && cum[i] < s) i++; const l = cum[i] - cum[i - 1]; return { at: lerpPt(coords[i - 1], coords[i], l ? clamp((s - cum[i - 1]) / l, 0, 1) : 0), i }; };
