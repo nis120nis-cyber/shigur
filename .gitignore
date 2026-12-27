@@ -5,3 +5,8 @@ replica/screens/
 
 # Mixamo character: kept out of the public repo until it is made private (see chat)
 game/public/models/runner.glb
+
+
+# Ruflo plugin runtime state (local session logs)
+.claude-flow/
+.swarm/
