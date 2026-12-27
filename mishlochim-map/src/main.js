@@ -3,13 +3,13 @@ import '@fontsource/rubik/hebrew-400.css'; import '@fontsource/rubik/hebrew-500.
 import '@fontsource/rubik/latin-400.css'; import '@fontsource/rubik/latin-500.css'; import '@fontsource/rubik/latin-600.css'; import '@fontsource/rubik/latin-700.css';
 import './ui/styles.css';
 import { CAMERA, CONFIG, ENV } from './config.js';
-import { W, DRIVABLE, clearWorld, loadAdaptive, loadDetail, nearestRoad, resetStream, townAt } from './geo/osmService.js';
+import { W, DRIVABLE, clearWorld, loadAdaptive, loadDense, loadDetail, nearestRoad, resetStream, townAt } from './geo/osmService.js';
 import { reverse } from './geo/geocoder.js';
 import { osrmNearest } from './geo/routingService.js';
 import { initProvider, refreshGoogle } from './geo/dataProvider.js';
-import { createMap, view, flyTo, setFollow, camera, fitPoints } from './map/mapController.js';
+import { createMap, map, view, flyTo, setFollow, camera, fitPoints } from './map/mapController.js';
 import { initOverlay, drawOverlay, hitPin, refreshPins, pins } from './map/overlayRenderer.js';
-import { resetTraffic, cars, refreshTraffic } from './map/traffic.js';
+import { resetTraffic, setDrivingSide, cars, refreshTraffic } from './map/traffic.js';
 import { rebuildCollision, resetCollision, inBuilding } from './game/collision.js';
 import { G, veh } from './game/state.js';
 import { R, setLeg } from './game/route.js';
@@ -29,27 +29,32 @@ async function boot(engine) {
   } catch (e) { console.warn('map', e.message); document.body.classList.remove('booting'); if (engine === 'google') showSetup('load', () => boot('maplibre'), () => boot('maplibre')); else { toast('המפה לא נטענה. בדקו את החיבור ורעננו את הדף.', 'bad', 9000); } }
 }
 function tap(p, px) {
-  closeSearch(); if (G.mode === 'pick') { if (camera().zoom < 12) return flyTo(p, { zoom: 13.5 }); return startAt(p); }
+  closeSearch(); if (G.mode === 'pick') { const z = camera().zoom; if (z < 12) return flyTo(p, { zoom: z < 7 ? z + 3.5 : 13.5 }); return startAt(p); }
   if (G.mode !== 'ride') return; const o = hitPin(px); if (o) toast(`${o.name}${o.kind && FOOD[o.kind] ? ` • ${FOOD[o.kind]}` : o.type === 'park' ? ' • פארק' : ''}`, '', 2600);
 }
 
 /* ---------- כניסה למקום ---------- */
 let loadCtl = null;
 export async function startAt(p, label) {
-  if (!inBox(p)) return toast('המקום הזה מחוץ לישראל', 'bad'); if (G.active) return toast('יש משלוח פעיל. אפשר לעבור מקום אחרי המסירה.');
+  if (!inBox(p)) return toast('אין כאן כבישים. נסו מקום מיושב.', 'bad'); if (G.active) return toast('יש משלוח פעיל. אפשר לעבור מקום אחרי המסירה.');
   const token = ++G.token, alive = () => token === G.token; loadCtl?.abort(new Error('moved')); loadCtl = new AbortController(); const { signal } = loadCtl, back = G.onShift ? 'ride' : 'pick', old = [...G.pos];
   Object.assign(G, { walk: null, mode: 'loading', pos: [...p], speed: 0, offer: null, auto: false, near: null, street: '', temp: G.temp }); hooks.offer(); releaseKeys(); setLeg(null); openTab('map'); const fly = flyTo(p, { zoom: 16.6 }), say = t => alive() && loadingText(t);
   const fail = msg => { if (!alive()) return; G.mode = back; G.pos = old; renderSheet(); toast(msg, 'bad', 6000); if (back === 'ride') { setFollow(true); resetStream(); } };
+  // ים או מדבר: מגלים מהר, בלי לחכות לכל טבעות החיפוש
+  osrmNearest(p, 9).then(n => { if (alive() && G.mode === 'loading' && n.distance > 12000) { fail('אין כאן כבישים קרובים. נסו מקום מיושב.'); G.token++; loadCtl.abort(new Error('no roads')); } }).catch(() => {});
   try {
     const where = reverse(p).catch(() => null); clearWorld(); resetCollision(); resetTraffic(); refreshPins([]); await loadAdaptive(p, { alive, say, signal }); if (!alive()) return;
-    const a = await Promise.race([where, new Promise(r => setTimeout(r, 1500, null))]); if (!alive()) return; if (a && CONFIG.OUTSIDE_COUNTRIES.includes(a.cc)) return fail('המקום הזה מחוץ לישראל');
+    const a = await Promise.race([where, new Promise(r => setTimeout(r, 1500, null))]); if (!alive()) return; if (a) settle(a.cc); else where.then(x => alive() && x && settle(x.cc));
     let r = nearestRoad(p, x => DRIVABLE.has(x.cls) && !['motorway', 'trunk'].includes(x.cls)); if (r && r.d < 400) { G.pos = r.at; G.heading = bearingTo(r.a, r.b); }
     else { say('מחפש את הכביש הקרוב…'); const n = await osrmNearest(p, 9); if (!alive()) return; if (n.distance > 5000) return fail('אין כביש קרוב לנקודה הזאת. נסו מקום אחר.'); G.pos = n.location; }
     if (!W.pois.size) return fail('לא מצאנו עסקים אמיתיים בסביבה. נסו מקום אחר.');
     await fly; if (!alive()) return; G.town = townAt(G.pos) || label || ''; resetTicks(); resetStream(); if (!G.onShift) newShift(false); G.mode = 'ride'; G.nextOffer = G.t + 1.5; worldChanged(); setFollow(true); view.zoom = CAMERA.ride; renderSheet(); weather(G.pos);
+    loadDense({ alive, signal }).then(ok => ok && worldChanged()).catch(e => console.warn('dense', e.message));
     loadDetail(G.pos, { alive, signal }).then(ok => { if (ok) { rebuildCollision(G.pos); refreshTraffic([...G.pos]); } }).catch(e => console.warn('detail', e.message)); refreshGoogle(G.pos).then(ok => ok && alive() && worldChanged());
   } catch (e) { if (alive()) { console.warn('start', e.message); fail('לא הצלחנו לטעון את האזור. שרתי OpenStreetMap עמוסים, נסו שוב בעוד רגע.'); } }
 }
+/* התאמה למדינה: צד הנסיעה ושפת שמות הרחובות */
+function settle(cc) { if (!cc) return; setDrivingSide(CONFIG.LEFT_DRIVING.includes(cc)); map()?.setAbroad?.(cc !== 'il'); }
 /* טמפרטורה אמיתית לתג הפינתי. אם השירות לא עונה, התג מציג רק ביקוש. */
 async function weather(p) { try { const j = await fetchJson(`${CONFIG.WEATHER}?latitude=${p[1].toFixed(2)}&longitude=${p[0].toFixed(2)}&current=temperature_2m`, { timeout: 8000 }); const t = j.current?.temperature_2m; G.temp = Number.isFinite(t) ? t : null; } catch { G.temp = null; } }
 function newShift(go = true) { Object.assign(G, { onShift: true, shift: CONFIG.SHIFT_SECONDS, money: 0, count: 0, tips: 0, stars: [], log: [], energy: 100, dist: 0, event: null, nextEvent: G.t + rand(60, 100), offer: null, active: null, nextOffer: G.t + 1.5 }); if (go) { G.mode = 'ride'; setFollow(true); openTab('map'); } }

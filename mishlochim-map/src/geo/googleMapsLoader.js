@@ -10,7 +10,7 @@ export function loadGoogle() {
   if (!ENV.googleKey) return Promise.reject(new Error('no google key'));
   if (!started) {
     window.gm_authFailure = () => { for (const fn of failed) fn(); };
-    setOptions({ key: ENV.googleKey, v: 'weekly', language: store.get('labels', 'he'), region: 'IL', ...(ENV.googleMapId ? { mapIds: [ENV.googleMapId] } : {}) });
+    setOptions({ key: ENV.googleKey, v: 'weekly', language: store.get('labels', 'he'), ...(ENV.googleMapId ? { mapIds: [ENV.googleMapId] } : {}) });
     started = importLibrary('maps').catch(e => { started = null; throw e; });
   }
   return started;

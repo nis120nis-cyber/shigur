@@ -1,4 +1,4 @@
-/* תנועה שקטה על כבישי OpenStreetMap אמיתיים: נתיב ימני, מרחק מהרכב שלפנים, רמזורים ופקקים. */
+/* תנועה שקטה על כבישי OpenStreetMap אמיתיים: נתיב ימני (או שמאלי, לפי המדינה), מרחק מהרכב שלפנים, רמזורים ופקקים. */
 import { TRAFFIC } from '../config.js';
 import { W, DRIVABLE, roadsAt } from '../geo/osmService.js';
 import { G } from '../game/state.js';
@@ -38,7 +38,8 @@ function spawn(c, pos, min) {
   }
   c.live = false;
 }
-const lane = c => move(c.at, bearingTo(c.road.pts[c.i], c.road.pts[c.next]) + 90, c.road.oneway ? (c.lane - 0.97) * 14 : LANE[c.road.cls] * c.lane);
+let side = 1; export const setDrivingSide = left => { side = left ? -1 : 1; };
+const lane = c => move(c.at, bearingTo(c.road.pts[c.i], c.road.pts[c.next]) + 90 * side, c.road.oneway ? (c.lane - 0.97) * 14 : LANE[c.road.cls] * c.lane);
 function drive(c, dt, pos) {
   let left = c.v * dt, guard = 0;
   while (left > 0 && guard++ < 6) { const l = Math.max(0.1, dist(c.road.pts[c.i], c.road.pts[c.next])), rest = l * (1 - c.t); if (left < rest) { c.t += left / l; left = 0; } else { left -= rest; c.i = c.next; c.t = 0; if (!turn(c)) { c.live = false; return; } } }

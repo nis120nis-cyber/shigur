@@ -21,7 +21,7 @@ const STYLES = [
 async function createGoogle(node, { center, zoom, layer }) {
   const { Map: GMap, OverlayView } = await loadGoogle(), type = l => l === 'clean' ? 'roadmap' : 'hybrid', ll = p => ({ lng: p[0], lat: p[1] });
   const m = new GMap(node, {
-    center: ll(center), zoom, mapTypeId: type(layer), disableDefaultUI: true, gestureHandling: 'greedy', clickableIcons: false, keyboardShortcuts: false, isFractionalZoomEnabled: true, backgroundColor: '#3B463C', minZoom: 5,
+    center: ll(center), zoom, mapTypeId: type(layer), disableDefaultUI: true, gestureHandling: 'greedy', clickableIcons: false, keyboardShortcuts: false, isFractionalZoomEnabled: true, backgroundColor: '#3B463C', minZoom: 2,
     ...(ENV.googleMapId ? { mapId: ENV.googleMapId, renderingType: 'VECTOR' } : { styles: STYLES }), // עיצוב בקוד פועל רק בלי Map ID
   });
   let last = { center, zoom, heading: 0, tilt: 0 }; // אחרי דחיית מפתח getCenter מחזירה undefined
@@ -41,11 +41,10 @@ async function createGoogle(node, { center, zoom, layer }) {
 }
 
 /* ---------- הקמה ---------- */
-const [W0, S0, E0, N0] = CONFIG.BBOX, ISRAEL = { center: [(W0 + E0) / 2, (S0 + N0) / 2] };
+const WORLD = { center: [clamp(-new Date().getTimezoneOffset() / 4, -170, 170), 30] }; // הצד של העולם שבו השחקן נמצא, לפי השעון שלו
 const fitZoom = (dx, dy, lat, w, h) => Math.log2(156543.03392 * Math.cos(lat * Math.PI / 180) / Math.max(dx / w, dy / h, 1e-6));
 export function israelCamera() {
-  const w = el.clientWidth || innerWidth, h = Math.max(200, (el.clientHeight || innerHeight) - 90), lat = ISRAEL.center[1];
-  return { center: ISRAEL.center, zoom: clamp(fitZoom((E0 - W0) * mLng(lat), (N0 - S0) * M_LAT, lat, w, h), 5, 9), heading: 0, tilt: 0 };
+  return { center: WORLD.center, zoom: 3.4, heading: 0, tilt: 0 };
 }
 /* engine: 'google' | 'maplibre'. onDead נקראת כש-Google דוחה את המפתח. */
 export async function createMap(node, engine, { onDraw, onClick, onDead }) {
@@ -66,7 +65,7 @@ function watchGestures(node) {
   addEventListener('pointerup', end, true); addEventListener('pointercancel', end, true); addEventListener('blur', () => { gesture.ids.clear(); view.held = false; });
   node.addEventListener('wheel', e => { if (!view.follow) return; e.preventDefault(); e.stopPropagation(); zoomBy(-Math.sign(e.deltaY) * Math.min(0.35, Math.abs(e.deltaY) * 0.0025)); }, { capture: true, passive: false });
 }
-export function zoomBy(d) { if (view.follow && view.chase) view.chaseZoom = clamp(view.chaseZoom + d, 18.6, 22); else if (view.follow) view.zoom = clamp(view.zoom + d, CAMERA.min, CAMERA.max); else { const c = api.getCamera(); flyTo(c.center, { zoom: clamp(c.zoom + d, 5, CAMERA.max), ms: 220 }); } }
+export function zoomBy(d) { if (view.follow && view.chase) view.chaseZoom = clamp(view.chaseZoom + d, 18.6, 22); else if (view.follow) view.zoom = clamp(view.zoom + d, CAMERA.min, CAMERA.max); else { const c = api.getCamera(); flyTo(c.center, { zoom: clamp(c.zoom + d, 2, CAMERA.max), ms: 220 }); } }
 
 /* ---------- תנועת מצלמה ---------- */
 const ease = t => t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2;
@@ -93,7 +92,7 @@ export function setChase(on) { if (!api?.chase) return false; view.chase = on; v
 export function updateCamera(dt, rider) {
   if (!api || view.held) return false; const f = view.fly;
   if (f) {
-    f.t = Math.min(1, f.t + dt / f.dur); const k = ease(f.t), z = f.from.zoom + (f.to.zoom - f.from.zoom) * k - f.dip * Math.sin(Math.PI * k), c = [0, 1].map(i => f.from.center[i] + (f.to.center[i] - f.from.center[i]) * k);
+    f.t = Math.min(1, f.t + dt / f.dur); const k = ease(f.t), z = Math.max(2, f.from.zoom + (f.to.zoom - f.from.zoom) * k - f.dip * Math.sin(Math.PI * k)), c = [0, 1].map(i => f.from.center[i] + (f.to.center[i] - f.from.center[i]) * k);
     api.setCamera({ center: c, zoom: z, heading: (f.from.heading + angDiff(f.from.heading, f.to.heading) * k + 360) % 360, tilt: f.from.tilt + (f.to.tilt - f.from.tilt) * k }); if (f.t >= 1) { view.fly = null; f.done(); } return true;
   }
   if (!view.follow || !rider) return false;

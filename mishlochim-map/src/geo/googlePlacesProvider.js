@@ -29,7 +29,7 @@ export async function nearbyPlaces(center) {
     if (i && (found.size >= GOOGLE.enough || budgetLeft('places') < 8)) break; // משאירים תקציב לחיפוש ולאזור הבא
     try {
       spend('places');
-      const { places } = await Place.searchNearby({ fields: GOOGLE.fields, locationRestriction: { center: { lng: c[0], lat: c[1] }, radius: r }, includedPrimaryTypes: i === 1 ? GOOGLE.shopTypes : GOOGLE.foodTypes, maxResultCount: 20, language: 'he', region: 'il' });
+      const { places } = await Place.searchNearby({ fields: GOOGLE.fields, locationRestriction: { center: { lng: c[0], lat: c[1] }, radius: r }, includedPrimaryTypes: i === 1 ? GOOGLE.shopTypes : GOOGLE.foodTypes, maxResultCount: 20, language: 'he' });
       for (const p of places) {
         if (!p.location || !p.displayName || (p.businessStatus && p.businessStatus !== 'OPERATIONAL')) continue;
         const kind = kindOf(p), a = address(p.addressComponents);
@@ -44,7 +44,7 @@ export async function nearbyPlaces(center) {
 let token = null;
 export async function googleSuggest(q) {
   const { AutocompleteSuggestion, AutocompleteSessionToken } = await googleLibrary('places'); spend('places'); token ??= new AutocompleteSessionToken();
-  const [w, s, e, n] = CONFIG.BBOX, { suggestions } = await AutocompleteSuggestion.fetchAutocompleteSuggestions({ input: q, sessionToken: token, includedRegionCodes: ['il'], locationRestriction: { west: w, south: s, east: e, north: n }, language: 'he', region: 'il' });
+  const { suggestions } = await AutocompleteSuggestion.fetchAutocompleteSuggestions({ input: q, sessionToken: token, language: 'he' });
   return suggestions.filter(x => x.placePrediction).slice(0, 6).map(({ placePrediction: p }) => ({
     title: p.mainText?.text || p.text.text, sub: p.secondaryText?.text || '', src: 'google',
     resolve: async () => { spend('places'); const place = p.toPlace(); await place.fetchFields({ fields: GOOGLE.searchFields }); token = null; return [place.location.lng(), place.location.lat()]; },
@@ -55,7 +55,7 @@ let coder = null;
 export async function googleReverse(p) {
   const key = `r:${p[1].toFixed(5)},${p[0].toFixed(5)}`, hit = memory.get(key); if (hit) return hit;
   const { Geocoder } = await googleLibrary('geocoding'); coder ??= new Geocoder(); spend('geocode');
-  const { results } = await coder.geocode({ location: { lng: p[0], lat: p[1] }, language: 'he', region: 'IL' });
+  const { results } = await coder.geocode({ location: { lng: p[0], lat: p[1] }, language: 'he' });
   const best = results.find(r => r.types.includes('street_address') || r.types.includes('premise')) || results[0]; if (!best) throw new Error('no address');
   const a = address(best.address_components), l = best.geometry.location, at = [l.lng(), l.lat()];
   return memory.set(key, { ...a, road: a.street, id: `g${best.place_id}`, at: inBox(at) && dist(at, p) < 200 ? at : p });
