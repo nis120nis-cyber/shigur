@@ -6,6 +6,7 @@ export const FOOD = { restaurant: 'מסעדה', cafe: 'בית קפה', fast_food
 const T1_AMENITY = ['restaurant', 'cafe', 'fast_food', 'bakery', 'ice_cream', 'pub', 'bar'];
 const T1_SHOP = ['bakery', 'pastry', 'confectionery', 'deli'];
 const T2_SHOP = ['supermarket', 'convenience', 'greengrocer', 'butcher', 'kiosk'];
+export const tierOf = k => T1_AMENITY.includes(k) || T1_SHOP.includes(k) ? 1 : T2_SHOP.includes(k) ? 2 : 0, isPublic = k => new RegExp(`^(${PUBLIC})$`).test(k);
 const PUBLIC = 'school|kindergarten|library|community_centre|townhall|clinic|doctors|pharmacy|bank|post_office|place_of_worship|college|university|hospital|social_facility|theatre|cinema';
 const ROADS = 'motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|pedestrian|service|track';
 // גם בלי שם: כיכרות וקטעי חיבור, כדי שהתנועה תזרום ברצף
@@ -78,7 +79,7 @@ function parseZone(json, center, r) {
     if (t.leisure === 'park') z.d.push([id, name, lng, lat]);
     else if (t.place) z.l.push([name, t.place, lng, lat]);
     else if (t.amenity === 'fuel' || t.amenity === 'charging_station') z.s.push([id, t.amenity === 'fuel' ? 1 : 0, name || (t['brand:he'] || t.brand || ''), lng, lat]);
-    else if (name && T1_AMENITY.includes(t.amenity)) z.p.push([id, 1, t.amenity, name, lng, lat, street, no, city]);
+    else if (name && T1_AMENITY.includes(t.amenity)) z.p.push([id, 1, t.amenity, name, lng, lat, street, no, city, t.cuisine || '']);
     else if (name && T1_SHOP.includes(t.shop)) z.p.push([id, 1, t.shop, name, lng, lat, street, no, city]);
     else if (name && T2_SHOP.includes(t.shop)) z.p.push([id, 2, t.shop, name, lng, lat, street, no, city]);
     else if (street) z.a.push([id, street, no, city, lng, lat]);
@@ -103,11 +104,11 @@ async function fetchZone(kind, center, r, opt) {
 }
 
 /* ---------- העולם הטעון ---------- */
-export const W = { center: null, radius: 0, dense: null, detail: null, pois: new Map(), addr: new Map(), pub: new Map(), stations: new Map(), greens: new Map(), roads: new Map(), places: new Map(), buildings: new Map(), parks: new Map(), nodes: new Map(), grid: new Map(), joints: new Map(), heName: new Map(), bad: new Set() };
+export const W = { center: null, radius: 0, dense: null, full: false, quick: null, detail: null, pois: new Map(), addr: new Map(), pub: new Map(), stations: new Map(), greens: new Map(), roads: new Map(), places: new Map(), buildings: new Map(), parks: new Map(), nodes: new Map(), grid: new Map(), joints: new Map(), heName: new Map(), bad: new Set() };
 const CELL = 0.0012, jointKey = p => `${p[0].toFixed(5)},${p[1].toFixed(5)}`;
-export function clearWorld() { for (const v of Object.values(W)) if (v?.clear) v.clear(); W.center = W.detail = W.dense = null; W.radius = 0; }
+export function clearWorld() { for (const v of Object.values(W)) if (v?.clear) v.clear(); W.center = W.detail = W.dense = W.quick = null; W.full = false; W.radius = 0; }
 function mergeZone(z) {
-  for (const [id, tier, kind, name, lng, lat, street, no, city] of z.p) if (!W.pois.has(id)) W.pois.set(id, { id, tier, kind, name, at: [lng, lat], street, no, city });
+  for (const [id, tier, kind, name, lng, lat, street, no, city, cuisine] of z.p) if (!W.pois.has(id)) W.pois.set(id, { id, tier, kind, name, at: [lng, lat], street, no, city, cuisine });
   for (const [id, street, no, city, lng, lat] of z.a) W.addr.set(id, { id, street, no, city, at: [lng, lat] });
   for (const [id, name, lng, lat, city] of z.b) W.pub.set(id, { id, name, city, at: [lng, lat], street: '', no: '' });
   for (const [id, fuel, name, lng, lat] of z.s) W.stations.set(id, { id, fuel: !!fuel, name, at: [lng, lat] });
@@ -123,6 +124,12 @@ function mergeZone(z) {
     W.roads.set(id, road); indexRoad(road);
   }
 }
+/* נתוני ההתחלה המהירה (מזהה שמתחיל ב־t) מתחלפים כשמגיע האזור המלא */
+const isQuick = id => typeof id === 'string' && id[0] === 't';
+function dropQuick() {
+  W.full = true; if (!W.quick) return; W.quick = null; for (const m of [W.pois, W.pub, W.stations, W.roads]) for (const k of m.keys()) if (isQuick(k)) m.delete(k); W.places.clear(); W.grid.clear(); W.joints.clear(); for (const r of W.roads.values()) indexRoad(r);
+}
+export function mergeQuick(z) { if (W.full) return false; mergeZone(z); for (const [id, ring] of z.g) W.buildings.set(id, ring); W.quick = [...z.c]; return true; }
 function indexRoad(road) {
   road.pts.forEach((p, i) => { const k = jointKey(p); let j = W.joints.get(k); if (!j) W.joints.set(k, j = []); j.push([road, i]); });
   for (let i = 1; i < road.pts.length; i++) {
@@ -203,7 +210,7 @@ export async function loadAdaptive(center, { alive, say, signal }) {
     try { z = await fetchZone('main', center, r, { signal, say }); }
     catch (e) { if (i && alive() && pickupList().length && dropList().length) return; throw e; }
     if (!alive()) return;
-    mergeZone(z); W.center = z.c; W.radius = r;
+    if (!W.full) dropQuick(); mergeZone(z); W.center = z.c; W.radius = r;
     if (!i) W.dense = z.full ? z.c : null;
     const near = l => l.filter(o => dist(o.at, center) < r * 1.2).length;
     if (near(pickupList()) >= CONFIG.MIN_PICKUPS && near(dropList()) >= CONFIG.MIN_DROPS) return;
@@ -219,7 +226,7 @@ export async function loadDetail(center, { alive, signal }) {
   const z = await fetchZone('detail', center, CONFIG.DETAIL_RADIUS, { signal, rounds: 3 });
   if (!alive()) return false;
   const far = p => dist(p, center) > CONFIG.DETAIL_RADIUS * 3, pts = g => { const o = []; for (let i = 0; i < g.length; i += 2) o.push([g[i], g[i + 1]]); return o; };
-  for (const m of [W.buildings, W.parks]) for (const [k, v] of m) if (far(v[0])) m.delete(k);
+  for (const m of [W.buildings, W.parks]) for (const [k, v] of m) if (isQuick(k) || far(v[0])) m.delete(k);
   for (const [k, v] of W.nodes) if (far(v.at)) W.nodes.delete(k);
   for (const [id, g] of z.g) W.buildings.set(id, pts(g));
   for (const [id, g] of z.k) W.parks.set(id, pts(g));

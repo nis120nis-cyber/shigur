@@ -7,16 +7,19 @@ import { pins, refreshPins } from '../map/overlayRenderer.js';
 import { satelliteCredit } from '../map/credits.js';
 import { G, stats, purse, rating } from '../game/state.js';
 import { R } from '../game/route.js';
-import { acceptOffer, declineOffer, stop, stopLabel, streetLabel } from '../game/orders.js';
+import { worth, acceptOffer, declineOffer, stop, stopLabel, streetLabel } from '../game/orders.js';
 import { handoff, skipWalk } from '../game/handoff.js';
-import { UPGRADES, SLOTS, PAINTS, gear, owns, nextPrice, buyUpgrade, choosePaint, turbo } from '../game/upgrades.js';
+import { UPGRADES, SLOTS, PAINTS, gear, owns, nextPrice, buyUpgrade, choosePaint, turbo, ownsCar, buyCar } from '../game/upgrades.js';
 import { keys, stick, setStick, boost, releaseKeys } from '../game/vehicles.js';
+import { SPECIAL } from '../game/special.js';
+import { passport, trip, flag, tickets, NEED, FLIGHT } from '../game/journey.js';
+import { music } from '../game/music.js';
 import { sfx } from '../game/audio.js';
 import { $, esc, fmtDist, money, iso, toast, clamp } from '../util.js';
 import { svg } from './icons.js';
 import { tickSheet, renderSheet } from './bottomSheet.js';
 
-export const on = { place() {}, vehicle() {}, provider() {}, newShift() {}, move() {} };
+export const on = { flight() {}, place() {}, vehicle() {}, provider() {}, newShift() {}, move() {} };
 const CHIPS = [['food', 'מסעדות', 'food'], ['cafe', 'בתי קפה', 'cafe'], ['shop', 'סופרים', 'shop'], ['station', 'תחנות דלק/טעינה', 'charge'], ['hot', 'אזורים חמים', 'fire']];
 
 /* ---------- חיפוש ---------- */
@@ -48,8 +51,8 @@ export function drawCredit() {
 export function renderOffer() {
   const o = G.offer, c = $('card'); if (c.dataset.kind === 'arrive' || c.dataset.kind === 'paid') { if (!o) return; } document.body.classList.toggle('carded', !!o); if (!o) { if (c.dataset.kind === 'offer') { c.innerHTML = ''; c.dataset.kind = ''; } return; }
   c.dataset.kind = 'offer'; const [p, ...d] = o.stops;
-  c.innerHTML = `<article class="offer ${o.busy ? 'busy' : ''}"><i class="ttl" style="animation-duration:${o.ttl}s;animation-delay:-${(G.t - o.born).toFixed(1)}s"></i><header><div><small>${d.length > 1 ? '<mark>משלוח כפול</mark>' : 'משלוח חדש'}<span class="src">${o.src}</span></small><h3>${esc(p.name)}</h3></div><b class="pay">${money(o.pay)}<small>+ טיפ מהירות</small></b></header>
-  <ul><li class="from">${svg('box')}<span>${esc(streetLabel(p))}</span></li>${d.map(s => `<li class="to">${svg('home')}<span>${esc(stopLabel(s))}</span></li>`).join('')}</ul>
+  c.innerHTML = `<article class="offer ${o.busy ? 'busy' : ''}"><i class="ttl" style="animation-duration:${o.ttl}s;animation-delay:-${(G.t - o.born).toFixed(1)}s"></i><header><div><small>${d.length > 1 ? '<mark>משלוח כפול</mark>' : 'משלוח חדש'}<span class="src">${o.src}</span></small><h3>${esc(p.name)}</h3></div><b class="pay">${money(worth(o))}<small>+ טיפ מהירות</small></b></header>${o.special ? `<p class="special s-${o.special}">${svg(SPECIAL[o.special].icon)}<span><b>${o.big ? 'משלוח הדגל של העיר: ' : ''}${SPECIAL[o.special].name}</b> ${SPECIAL[o.special].tip}</span></p>` : ''}
+  <ul><li class="from">${svg('box')}<span>${o.dish ? `${esc(o.dish)} • ` : ''}${esc(streetLabel(p))}</span></li>${d.map(s => `<li class="to">${svg('home')}<span>${esc(stopLabel(s))}</span></li>`).join('')}</ul>
   <footer><span>${fmtDist(o.dist)}</span><button type="button" data-a="peek">הצג</button><button type="button" data-a="no">דחה</button><button type="button" class="yes" data-a="yes" ${o.busy ? 'disabled' : ''}>${o.busy ? 'רגע…' : 'קבל משלוח'}</button></footer></article>`;
 }
 export function showArrive(s) {
@@ -65,17 +68,42 @@ async function intercom() { // חיוג קצר, ספרה אחר ספרה, ואז
   for (const [i, n] of [...s.note.code].entries()) { sfx.dial(+n); if (box.children[i]) { box.children[i].textContent = n; box.children[i].className = 'on'; } await wait(150); } sfx.buzz(); await wait(420); dialing = false; if (stop() === s) handoff('intercom');
 }
 let paidT;
-export function showPaid({ sum, tip, star, read }) {
-  const c = $('card'); c.dataset.kind = 'paid'; document.body.classList.add('carded'); clearTimeout(paidT); c.innerHTML = `<article class="paid"><div class="burst" aria-hidden="true">${Array.from({ length: 14 }, (_, i) => `<i style="--a:${i * 25.7}deg;--d:${(i % 4) * 30}ms"></i>`).join('')}</div><span>${svg('check')}</span><h3>נמסר! ${money(sum)}</h3><p>כולל ${money(tip)} טיפ • דירוג ${iso(star.toFixed(1))}${read ? ' • עשית בדיוק כמו שביקשו' : ''}</p></article>`;
+export function showPaid({ sum, tip, star, read, style, beat, whole }) {
+  const c = $('card'); c.dataset.kind = 'paid'; document.body.classList.add('carded'); clearTimeout(paidT); c.innerHTML = `<article class="paid"><div class="burst" aria-hidden="true">${Array.from({ length: 14 }, (_, i) => `<i style="--a:${i * 25.7}deg;--d:${(i % 4) * 30}ms"></i>`).join('')}</div><span>${svg('check')}</span><h3>נמסר! ${money(sum)}</h3><p>כולל ${money(tip)} טיפ • דירוג ${iso(star.toFixed(1))}${read ? ' • עשית בדיוק כמו שביקשו' : ''}</p>${style || beat || whole ? `<p class="extra">${[style && `פעלולים: ${money(style)}`, beat && 'ניצחת את היריב', whole && `העוגה שלמה ב־${iso(`${whole}%`)}`].filter(Boolean).join(' • ')}</p>` : ''}</article>`;
   paidT = setTimeout(() => { if (c.dataset.kind === 'paid') { c.innerHTML = ''; c.dataset.kind = ''; document.body.classList.remove('carded'); renderOffer(); } }, 2800);
+}
+
+/* ---------- פעלולים ודרכון ---------- */
+let trickT, stampT;
+export function showTrick({ text, n, pts }) { const e = $('trick'); e.hidden = false; e.className = n ? 'go' : 'broke'; e.innerHTML = `<b>${esc(text)}</b>${n ? `<span>${n > 1 ? `קומבו ${iso(`×${n}`)} • ` : ''}${iso(`+${pts}`)}</span>` : ''}`; e.style.animation = 'none'; void e.offsetWidth; e.style.animation = ''; clearTimeout(trickT); trickT = setTimeout(() => { e.hidden = true; }, n ? 2200 : 1300); }
+/* חותמת חדשה: מחכה שכרטיס התשלום ייעלם */
+export function showStamp(c) { clearTimeout(stampT); stampT = setTimeout(() => { sfx.stamp(); const e = document.createElement('div'); e.className = 'stamped'; e.setAttribute('role', 'status'); e.innerHTML = `<div>${stampSvg(c)}<h3>חותמת חדשה בדרכון!</h3><p>${esc(c.name)} • בונוס ${money(50)}</p></div>`; document.body.append(e); setTimeout(() => e.remove(), 3400); }, 2700); }
+const stampSvg = c => `<div class="stamp" style="--r:${(c.name.length * 7) % 17 - 8}deg"><i>${flag(c.cc)}</i><b>${esc(c.name)}</b><small>${esc(c.day)}</small></div>`;
+let flights = null, flightErr = false;
+export async function openPassport() {
+  releaseKeys(); const d = $('passport'), first = !d.open; flightErr = false; drawPassport(); if (first) d.showModal(); try { flights = await tickets(); } catch (e) { console.warn('flights', e.message); flights = null; } flightErr = !flights?.length; if (d.open) drawPassport();
+}
+function drawPassport() {
+  const c = trip.city, done = passport.filter(x => x.day), cash = purse(), foods = [...new Set(passport.flatMap(x => x.foods))];
+  $('passport').innerHTML = `<header><h2 id="passTitle">הדרכון שלי</h2><b>${money(cash)}</b><button type="button" data-x aria-label="סגירה">${svg('close')}</button></header>
+  ${c ? `<div class="city"><i>${flag(c.cc)}</i><div><b>${esc(c.name)}</b><small>${c.day ? `יש חותמת • ${c.n} משלוחים` : `עוד ${NEED - c.n} ${NEED - c.n === 1 ? 'משלוח' : 'משלוחים'} לחותמת`}</small></div><span class="lv">${[0, 1, 2].map(i => `<i class="${c.n > i ? 'on' : ''}"></i>`).join('')}</span></div>` : ''}
+  <h3>טיסות</h3><p class="fine">כרטיס נותן ${FLIGHT.orders} משלוחים בתשלום ${iso(`×${FLIGHT.mult}`)}. אפשר תמיד לעבור בחינם לכל מקום בחיפוש, בלי הבונוס.</p>
+  ${flights?.length ? `<div class="flights">${flights.map((f, i) => `<button type="button" data-f="${i}" class="${cash < f.price ? 'poor' : ''}">${svg('plane')}<span><b>${esc(f.name)}</b><small>${iso(f.km.toLocaleString('en'))} ק״מ</small></span><em>${money(f.price)}</em></button>`).join('')}</div><button type="button" class="ghost" data-more>יעדים אחרים</button>` : `<p class="fine">${flightErr ? 'לא הצלחנו להביא יעדים. נסו שוב.' : 'מחפש יעדים…'}</p>${flightErr ? '<button type="button" class="ghost" data-more>לנסות שוב</button>' : ''}`}
+  <h3>חותמות${done.length ? ` • ${done.length}` : ''}</h3>${done.length ? `<div class="stamps">${done.map(stampSvg).join('')}</div>` : `<p class="fine">${NEED} משלוחים בעיר אחת נותנים חותמת ו־${money(50)}.</p>`}
+  ${foods.length ? `<h3>מה טעמו הלקוחות שלך</h3><p class="foods">${foods.slice(0, 14).map(f => `<span>${esc(f)}</span>`).join('')}</p>` : ''}`;
+}
+function initPassport() {
+  const d = $('passport'); d.addEventListener('close', () => { document.activeElement?.blur(); renderSheet(); }); d.onclick = async e => { const b = e.target.closest('button'); if (e.target === d || b?.hasAttribute('data-x')) return d.close(); if (!b) return; if (b.hasAttribute('data-more')) { b.disabled = true; try { flights = await tickets(true); } catch { flights = null; } flightErr = !flights?.length; if (d.open) drawPassport(); return; } const f = flights?.[b.dataset.f]; if (f) { if (purse() >= f.price && !G.active) d.close(); on.flight(f); } };
 }
 
 /* ---------- מוסך והגדרות ---------- */
 export function openGarage() {
   releaseKeys(); const d = $('garage'), c = counters(), locked = !!G.active;
-  d.innerHTML = `<header><h2 id="garageTitle">השליח שלך</h2><button type="button" data-x aria-label="סגירה">${svg('close')}</button></header><div class="cars">${Object.entries(VEHICLES).map(([k, v]) => `<button type="button" data-v="${k}" aria-pressed="${k === G.vehicle}" ${locked && k !== G.vehicle ? 'disabled' : ''}>${svg(v.icon)}<b>${v.name}</b><small>${v.note}</small></button>`).join('')}</div>${locked ? '<p class="fine">אפשר להחליף כלי רכב אחרי המסירה.</p>' : ''}
+  d.innerHTML = `<header><h2 id="garageTitle">השליח שלך</h2><button type="button" data-x aria-label="סגירה">${svg('close')}</button></header><div class="cars">${Object.entries(VEHICLES).map(([k, v]) => { const has = ownsCar(k, v); return `<button type="button" data-v="${k}" aria-pressed="${k === G.vehicle}" class="${has ? '' : purse() < v.price ? 'buy poor' : 'buy'}" ${locked && k !== G.vehicle ? 'disabled' : ''}>${svg(v.icon)}<b>${v.name}</b><small>${v.note}</small>${has ? '' : `<em>${money(v.price)}</em>`}</button>`; }).join('')}</div>${locked ? '<p class="fine">אפשר להחליף כלי רכב אחרי המסירה.</p>' : ''}
   <div class="grid"><div><b>${money(stats.life)}</b><small>סך הכול</small></div><div><b>${stats.count}</b><small>משלוחים</small></div><div><b>${iso(rating().toFixed(1))}</b><small>דירוג</small></div></div>
   <button type="button" class="main" data-shop>${svg('shop')}חנות שדרוגים • ${money(purse())}</button>
+  <button type="button" class="ghost" data-pass>${svg('stamp')}הדרכון שלי וטיסות</button>
+  <div class="row"><span>מוזיקה</span><button type="button" data-music aria-pressed="${music.on}">${music.on ? 'פועלת' : 'כבויה'}</button></div>
   <div class="row"><span>צלילים</span><button type="button" data-mute aria-pressed="${!sfx.muted}">${sfx.muted ? 'כבוי' : 'פועל'}</button></div>
   ${ENV.googleKey ? `<div class="row"><span>מקור העסקים והכתובות</span><span class="seg">${Object.entries(PROVIDERS).map(([k, t]) => `<button type="button" data-p="${k}" aria-pressed="${provider() === k}" ${k !== 'osm' && !googleAllowed() ? 'disabled' : ''}>${t}</button>`).join('')}</span></div>
   <p class="fine">${googleAllowed() ? `קריאות ל־Google בטעינה הזאת: עסקים ${iso(`${c.places}/${c.placesMax}`)}, כתובות ${iso(`${c.geocode}/${c.geocodeMax}`)}. אחרי המכסה עוברים ל־OpenStreetMap.` : map()?.kind === 'google' ? 'נתוני Google כבויים. מדליקים אותם עם VITE_ENABLE_GOOGLE_PLACES=true.' : 'נתוני Google זמינים רק על מפה של Google.'}</p>` : ''}
@@ -83,7 +111,7 @@ export function openGarage() {
   if (!d.open) d.showModal();
 }
 function initGarage() {
-  $('garage').onclick = e => { const b = e.target.closest('button'); if (e.target === $('garage') || b?.hasAttribute('data-x')) return $('garage').close(); if (!b) return; if (b.hasAttribute('data-shop')) { $('garage').close(); return openShop(); } if (b.dataset.v) { G.vehicle = b.dataset.v; store.set('vehicle', G.vehicle); on.vehicle(); drawAvatar(); } else if (b.hasAttribute('data-mute')) { sfx.muted = !sfx.muted; store.set('mute', sfx.muted); } else if (b.dataset.p) { setProvider(b.dataset.p); on.provider(); } else return; openGarage(); };
+  $('garage').onclick = e => { const b = e.target.closest('button'); if (e.target === $('garage') || b?.hasAttribute('data-x')) return $('garage').close(); if (!b) return; if (b.hasAttribute('data-shop')) { $('garage').close(); return openShop(); } if (b.hasAttribute('data-pass')) { $('garage').close(); return openPassport(); } if (b.hasAttribute('data-music')) { music.toggle(); return openGarage(); } if (b.dataset.v) { const k = b.dataset.v, v = VEHICLES[k], was = G.vehicle, had = ownsCar(k, v); if (!buyCar(k, v, purse())) return toast(`חסרים ${money(v.price - purse())} ל${v.name}`, 'bad'); if (!had) { sfx.pay(); toast(`${v.name} שלך!`, 'good'); } G.vehicle = k; store.set('vehicle', G.vehicle); on.vehicle(was); drawAvatar(); } else if (b.hasAttribute('data-mute')) { sfx.muted = !sfx.muted; store.set('mute', sfx.muted); } else if (b.dataset.p) { setProvider(b.dataset.p); on.provider(); } else return; openGarage(); };
 }
 
 /* ---------- חנות ---------- */
@@ -120,7 +148,7 @@ function initInput() {
   j.addEventListener('pointerdown', e => { e.preventDefault(); try { j.setPointerCapture(e.pointerId); } catch { /* המגע כבר נגמר */ } if (!view.follow) setFollow(true); at(e); }); j.addEventListener('pointermove', e => { if (stick.on) at(e); }); for (const v of ['pointerup', 'pointercancel', 'lostpointercapture']) j.addEventListener(v, end); j.addEventListener('contextmenu', e => e.preventDefault());
 }
 export function initHud() {
-  initSearch(); initGarage(); initShop(); $('skip').onclick = skipWalk; initInput(); drawChips(); drawAvatar(); $('layers').innerHTML = svg('layers'); $('boost').innerHTML = svg('bolt'); $('navBtn').firstElementChild.innerHTML = svg('nav'); $('autoBtn').innerHTML = `${svg('auto')}<span>נהיגה אוטומטית</span>`;
+  initSearch(); initGarage(); initShop(); initPassport(); $('skip').onclick = skipWalk; initInput(); drawChips(); drawAvatar(); $('layers').innerHTML = svg('layers'); $('boost').innerHTML = svg('bolt'); $('navBtn').firstElementChild.innerHTML = svg('nav'); $('autoBtn').innerHTML = `${svg('auto')}<span>נהיגה אוטומטית</span>`;
   $('chips').onclick = e => { const k = e.target.closest('[data-k]')?.dataset.k; if (!k) return; if (k === 'hot') { pins.hot = !pins.hot; refreshPins(businesses()); if (pins.hot && G.mode === 'ride' && !pins.spots.length) toast('אין כאן ריכוז בולט של עסקים'); } else if (!pins.filter.delete(k)) pins.filter.add(k); drawChips(); };
   $('layers').onclick = () => { drawLayers(); const m = $('layerMenu'); m.hidden = !m.hidden; $('layers').setAttribute('aria-expanded', !m.hidden); };
   $('layerMenu').onclick = e => { const l = e.target.closest('[data-l]')?.dataset.l; if (l) { if (setLayer(l)) { document.body.classList.toggle('sat', view.layer === 'hybrid'); drawCredit(); } } else if (e.target.closest('[data-lang]')) { const n = store.get('labels', 'he') === 'he' ? 'en' : 'he'; store.set('labels', n); if (!map().setLabels(n)) toast('השפה תתחלף בטעינה הבאה של הדף'); } else return; drawLayers(); };

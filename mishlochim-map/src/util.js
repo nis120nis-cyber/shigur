@@ -9,6 +9,8 @@ export const sleep = ms => new Promise(r => setTimeout(r, ms));
 export const RAD = Math.PI / 180, M_LAT = 111320;
 export const mLng = lat => M_LAT * Math.cos(lat * RAD);
 export const dist = (a, b) => Math.hypot((a[0] - b[0]) * mLng((a[1] + b[1]) / 2), (a[1] - b[1]) * M_LAT);
+/* מרחק על פני כדור הארץ, לטיסות */
+export const globe = (a, b) => { const p = a[1] * RAD, q = b[1] * RAD, h = Math.sin((q - p) / 2) ** 2 + Math.cos(p) * Math.cos(q) * Math.sin((b[0] - a[0]) * RAD / 2) ** 2; return 12742e3 * Math.asin(Math.sqrt(h)); };
 export const move = (p, bearing, m) => [p[0] + Math.sin(bearing * RAD) * m / mLng(p[1]), p[1] + Math.cos(bearing * RAD) * m / M_LAT];
 export const lerpPt = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
 export const bearingTo = (a, b) => (Math.atan2((b[0] - a[0]) * mLng(a[1]), (b[1] - a[1]) * M_LAT) / RAD + 360) % 360;

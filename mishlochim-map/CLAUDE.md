@@ -82,6 +82,12 @@ VITE_SATELLITE_MAX_ZOOM=15
 | מחירים ואפקט של שדרוגים, רשימת צבעים | `src/game/upgrades.js` |
 | ההליכה לדלת: קצב, זווית צילום, שלבים | `src/game/handoff.js` (התנועה), `placeWalk` ב־`src/map/rider3d.js` (הציור) |
 | נהיגה אוטומטית כשהדף ברקע | `payDebt` ב־`src/game/gameLoop.js` |
+| התחלה מהירה מאריחי המפה, וערים לכרטיסי טיסה | `src/geo/quickTiles.js`, ‏`complete` ב־`src/main.js` |
+| דריפט, קפיצות, עקיפות וקומבו | `src/game/tricks.js` (הניקוד), `physics` ב־`src/game/vehicles.js` (ההחלקה) |
+| משלוחים מיוחדים | `src/game/special.js` (מחירים), `src/game/orders.js` (הכללים) |
+| דרכון, חותמות ומחירי טיסה | `src/game/journey.js` |
+| מוזיקה; צליל מנוע לכל כלי | `src/game/music.js`; ‏`ENGINE` ב־`src/game/audio.js` |
+| עצים, הולכי רגל, חתולים, רמפות | `src/game/life.js` (המיקום), `src/map/life3d.js` (הציור) |
 | הסמן במבט מלמעלה | `drawRider` ב־`src/map/overlayRenderer.js` |
 | זום והטיה | `CAMERA` ב־`src/config.js` |
 | אורך משמרת ומרחק מסירה | `CONFIG` ב־`src/config.js` |
@@ -102,6 +108,7 @@ VITE_SATELLITE_MAX_ZOOM=15
 - ב־`Place.searchNearby` מבקשים שדות Pro בלבד (`GOOGLE.fields`). שדה כמו דירוג או טלפון מייקר כל קריאה.
 - לא מסתירים לוגו או קרדיט. המפה נגמרת מעל הלוח התחתון, הציור נחתך 24 פיקסלים מעל תחתיתה, ושורת `#credit` חובה כי הקרדיט המובנה של MapLibre כבוי.
 - מפתחות רק ב־`.env.local`. הקובץ ב־`.gitignore`.
+- העצים, הולכי הרגל, החתולים והרמפות **מומצאים** ומפוזרים לאורך הרחובות האמיתיים.
 - קודי האינטרקום, הקומות וההערות של הלקוחות **מומצאים באקראי**. הם לא מידע על בניינים אמיתיים, ואין לחבר אותם למקור אמיתי.
 - השרתים הציבוריים (Overpass, OSRM, Nominatim, Photon) משותפים ומוגבלים. שומרים על המרווחים ב־`CONFIG`. לאתר עם הרבה משתמשים צריך שרתים משלכם או שירות בתשלום.
 - לפני פרסום מסחרי בודקים את תנאי השימוש של Google Maps Platform ושל ספק הלוויין.

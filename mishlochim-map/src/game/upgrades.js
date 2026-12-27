@@ -19,6 +19,11 @@ export const owns = (slot, id) => id === 'stock' || gear.own.includes(`${slot}:$
 for (const s in SLOTS) { const id = raw.wear?.[s]; gear.wear[s] = PAINTS[id] && owns(s, id) ? id : 'stock'; }
 const save = () => store.set('gear', gear);
 
+/* כלי רכב מהחנות וכרטיסי טיסה */
+export const ownsCar = (k, v) => !v.price || gear.own.includes(`car:${k}`);
+export function buyCar(k, v, purse) { if (ownsCar(k, v)) return true; if (purse < v.price) return false; gear.spent += v.price; gear.own.push(`car:${k}`); save(); return true; }
+export function spend(n) { gear.spent += n; save(); }
+
 export const nextPrice = k => UPGRADES[k].prices[gear.lv[k]] ?? null;
 export function buyUpgrade(k, purse) { const p = nextPrice(k); if (p === null || purse < p) return false; gear.spent += p; gear.lv[k]++; save(); return true; }
 /* צבע שכבר נקנה רק מתחלף. מחזיר false כשאין מספיק כסף. */

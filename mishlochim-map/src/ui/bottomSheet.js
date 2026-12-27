@@ -3,7 +3,9 @@ import { VEHICLES } from '../config.js';
 import { businesses } from '../geo/dataProvider.js';
 import { G, stats, purse, demand, rating, todayBest } from '../game/state.js';
 import { R, nextTurn, remaining } from '../game/route.js';
-import { STEPS, PHASE, FOOD, stop, stopDistance, stopLabel, eta } from '../game/orders.js';
+import { SPECIAL } from '../game/special.js';
+import { trip, NEED } from '../game/journey.js';
+import { worth, STEPS, PHASE, FOOD, stop, stopDistance, stopLabel, eta } from '../game/orders.js';
 import { $, esc, fmtDist, fmtTime, money, iso, dist, clamp } from '../util.js';
 import { svg } from './icons.js';
 
@@ -30,8 +32,8 @@ function headline(o, s) { return o.phase === 'at_pickup' ? `אוסף הזמנה:
 
 function activeView(full) {
   const o = G.active, s = stop(), rest = o.stops.length - 1 - Math.max(1, o.at);
-  return `${banner()}<div class="head"><div><h2><span id="hl">${esc(headline(o, s))}</span><span id="etaTxt"></span></h2><p id="addr">${esc(stopLabel(s))}${s.access ? ` · גישה מ${esc(s.access)}` : ''}</p></div><b class="pay">${money(o.pay * demand().mult)}<small>+ טיפ</small></b></div>
-  ${stepper(o)}${full ? `${progress()}
+  return `${banner()}<div class="head"><div><h2><span id="hl">${esc(headline(o, s))}</span><span id="etaTxt"></span></h2><p id="addr">${esc(stopLabel(s))}${s.access ? ` · גישה מ${esc(s.access)}` : ''}</p></div><b class="pay">${money(worth(o))}<small>+ טיפ</small></b></div>
+  ${o.special ? `<p class="special s-${o.special}">${svg(SPECIAL[o.special].icon)}<span id="spec"></span></p>` : ''}${stepper(o)}${full ? `${progress()}
   <div class="pills"><div class="pill warm"><span>${svg('fire')}חום האוכל</span><div class="bar"><i id="warm"></i></div></div><div class="pill"><span>${svg('clock')}זמן למסירה</span><b id="left"></b></div><div class="pill"><span>${svg('nav')}נשאר</span><b id="rem"></b></div></div>
   ${s.note ? `<div class="note">${svg('bell')}<div><small>פרטי הגעה</small><q>${esc(s.note.text)}</q></div></div>` : `<div class="note">${svg('box')}<div><small>${FOOD[s.kind] || 'עסק'}</small><span>לעצור ליד העסק. האיסוף קורה לבד.</span></div></div>`}
   ${rest > 0 && o.stops.length > 2 ? '<p class="fine">משלוח כפול: יש עוד לקוח אחרי זה.</p>' : ''}<button type="button" class="ghost" data-do="cancel">ביטול המשלוח</button>` : `<div class="mini"><span>${svg('fire')}</span><div class="bar"><i id="warm"></i></div><span>${svg('clock')}<b id="left"></b></span><span>${svg('nav')}<b id="rem"></b></span></div>`}`;
@@ -47,6 +49,7 @@ function moneyView() {
   return `<div class="head"><div><h2>${money(G.money)}</h2><p>במשמרת הזאת, מתוכם ${money(G.tips)} טיפים</p></div>${G.onShift ? '<span class="weather" id="shiftLeft"></span>' : ''}</div>
   <div class="grid">${row(G.count, 'משלוחים')}${row(iso(rating().toFixed(1)), 'דירוג')}${row(money(todayBest()), 'שיא היום')}${row(money(stats.best), 'שיא משמרת')}${row(money(stats.life), 'סך הכול')}${row(iso(`${(G.dist / 1000).toFixed(1)}`), 'ק״מ')}</div>
   <button type="button" class="main" data-do="shop">${svg('shop')}חנות שדרוגים • ${money(purse())}</button>
+  <button type="button" class="ghost" data-do="passport">${svg('stamp')}הדרכון שלי${trip.city && !trip.city.day ? ` • ${iso(`${trip.city.n}/${NEED}`)}` : ''}</button>
   ${G.log.length ? `<ul class="log">${G.log.slice(0, 5).map(l => `<li><span>${esc(l.to)}</span><small>${iso(`★ ${l.star.toFixed(1)}`)}</small><b>${money(l.sum)}</b></li>`).join('')}</ul>` : '<p class="fine">המשלוחים שתמסור יופיעו כאן.</p>'}
   ${G.onShift ? '<button type="button" class="ghost" data-do="endShift">סיום משמרת</button>' : ''}`;
 }
@@ -69,9 +72,10 @@ export function tickSheet() {
   if (sheet.tab === 'money') { set('shiftLeft', `נשארו ${fmtTime(G.shift)}`); return; }
   const s = stop(), left = remaining(), min = Math.max(1, Math.round(eta() / 60)); set('hl', headline(o, s)); set('etaTxt', o.phase === 'to_pickup' || o.phase === 'to_drop' ? ` • עוד ${min} דק׳` : '');
   const t = nextTurn(), near = t && t.d < 400, arriving = o.phase === 'at_pickup' || o.phase === 'deliver', icon = arriving ? 'check' : near ? t.icon : 'straight', box = $('turnIcon'); if (box && box.dataset.i !== icon) { box.dataset.i = icon; box.innerHTML = svg(icon); }
-  const off = R.off > 40 && !arriving; set('turnText', arriving ? (o.phase === 'deliver' ? 'מסור את ההזמנה' : 'ההזמנה מוכנה, רגע…') : off ? 'ירדת מהמסלול' : near ? t.text : left < 90 ? 'היעד ממש כאן' : `המשך ישר${G.street ? ` ב${/^כביש/.test(G.street) ? '' : 'רח׳ '}${G.street}` : ''}`);
+  const off = R.off > 40 && !arriving; set('turnText', arriving ? (o.phase === 'deliver' ? 'מסור את ההזמנה' : 'ההזמנה מוכנה, רגע…') : off ? 'ירדת מהמסלול' : near ? t.text : VEHICLES[G.vehicle].fly ? 'טסים ישר ליעד' : left < 90 ? 'היעד ממש כאן' : `המשך ישר${G.street ? ` ב${/^כביש/.test(G.street) ? '' : 'רח׳ '}${G.street}` : ''}`);
   set('turnSub', arriving ? stopLabel(s, false) : off ? 'מחשב דרך חדשה, או חוזרים לקו הכחול' : near ? (t.d < 18 ? 'עכשיו' : `בעוד ${fmtDist(t.d)}`) : t ? `${fmtDist(t.d)} עד הפנייה הבאה` : `${fmtDist(left)} עד היעד`); $('turn')?.classList.toggle('soon', !!near && t.d < 90);
   set('rem', fmtDist(Math.max(left, o.phase === 'deliver' ? 0 : Math.min(left, stopDistance())))); set('left', fmtTime(o.left)); $('left')?.classList.toggle('bad', o.left < 30);
+  if (o.special) set('spec', o.special === 'rival' ? o.rival ? o.rival.beat ? 'ניצחת את השליח היריב' : o.rival.done ? 'היריב הגיע לפניך' : (gap => Math.abs(gap) < 8 ? 'צמודים! תן גז' : gap > 0 ? `אתה מוביל ב־${fmtDist(gap)}` : `היריב לפניך ב־${fmtDist(-gap)}`)(o.rival.len - o.rival.s - left) : 'המרוץ מתחיל אחרי האיסוף' : o.special === 'cake' && o.picked ? `העוגה שלמה ב־${iso(`${Math.round(o.whole)}%`)}` : `${SPECIAL[o.special].name}: ${SPECIAL[o.special].tip}`);
   const w = $('warm'); if (w) { w.style.transform = `scaleX(${clamp(o.warmth / 100, 0, 1)})`; w.style.background = o.warmth > 60 ? '#F4692E' : o.warmth > 30 ? '#F2A33A' : '#5B9BD5'; }
   doorS = R.len ? clamp(R.s / R.len, 0, 1) : arriving ? 1 : doorS; const f = $('doorFill'), p = $('doorPuck'); if (f) { f.style.transform = `scaleX(${doorS})`; p.style.insetInlineStart = `calc(12px + (100% - 58px) * ${doorS})`; }
 }

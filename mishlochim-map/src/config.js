@@ -56,6 +56,10 @@ export const VEHICLES = {
   bike: { name: 'אופניים חשמליים', note: 'זריזים ויציבים', icon: 'v-bike', max: 34, acc: 20, turn: 250, range: 24000, jam: 0.86, cool: 1, fuel: false, energy: 'סוללה', color: '#1A73E8' },
   scooter: { name: 'קורקינט חשמלי', note: 'חד בפניות', icon: 'v-scooter', max: 30, acc: 24, turn: 300, range: 20000, jam: 0.82, cool: 1.08, fuel: false, energy: 'סוללה', color: '#00A7D6' },
   moped: { name: 'קטנוע', note: 'מהיר, נתקע בפקקים', icon: 'v-moped', max: 44, acc: 22, turn: 215, range: 36000, jam: 0.5, cool: 0.9, fuel: true, energy: 'דלק', color: '#3B5BDB' },
+  tuktuk: { name: 'טוק־טוק', note: 'תא גדול: +20% תשלום', icon: 'v-tuktuk', max: 37, acc: 20, turn: 195, range: 34000, jam: 0.5, cool: 0.7, fuel: true, energy: 'דלק', color: '#1E9E62', price: 250, pay: 1.2 },
+  sport: { name: 'אופנוע ספורט', note: 'הכי מהיר על הכביש', icon: 'v-sport', max: 58, acc: 31, turn: 230, range: 36000, jam: 0.55, cool: 0.95, fuel: true, energy: 'דלק', color: '#E5383B', price: 500 },
+  hover: { name: 'רחפת', note: 'לא נתקעת בפקקים', icon: 'v-hover', max: 48, acc: 36, turn: 290, range: 30000, jam: 0.97, cool: 0.9, fuel: false, energy: 'סוללה', color: '#7C4DDB', price: 900 },
+  drone: { name: 'רחפן', note: 'טס ישר מעל הבניינים', icon: 'v-drone', max: 52, acc: 30, turn: 260, range: 32000, jam: 1, cool: 0.85, fuel: false, energy: 'סוללה', color: '#17202A', price: 1600, fly: 38 },
 };
 
 /* צבעי הציור על המפה */
