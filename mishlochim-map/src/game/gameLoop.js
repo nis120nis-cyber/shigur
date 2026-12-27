@@ -3,7 +3,7 @@ import { CONFIG } from '../config.js';
 import { W, nearestRoad, townAt, streamWorld, heStreet } from '../geo/osmService.js';
 import { osrmNearest } from '../geo/routingService.js';
 import { businesses, refreshGoogle } from '../geo/dataProvider.js';
-import { map, updateCamera, resizeMap } from '../map/mapController.js';
+import { map, view, updateCamera, resizeMap } from '../map/mapController.js';
 import { drawOverlay, fresh, tickWake, refreshPins, resizeOverlay } from '../map/overlayRenderer.js';
 import { updateTraffic, refreshTraffic, refreshJams, jams } from '../map/traffic.js';
 import { rebuildCollision } from './collision.js';
@@ -47,6 +47,7 @@ let last = 0;
 function frame(now) {
   requestAnimationFrame(frame); const dt = Math.min(0.05, (now - last) / 1000 || 0.016); last = now; if (!map() || document.hidden) return;
   step(dt); const moved = updateCamera(dt, G.mode === 'ride' ? G : null);
+  if (!moved && view.chase) map().repaint?.();
   // כשהמפה זזה היא זו שמפעילה את הציור. אם היא לא ציירה בפריים האחרון, מציירים כאן.
   if (!moved || !fresh.drawn) { if (!moved || ++tick.miss > 1) { drawOverlay(); tick.miss = 0; } } else tick.miss = 0; fresh.drawn = false;
   if (now - tick.hud > 120) { tick.hud = now; ui.tick(); }

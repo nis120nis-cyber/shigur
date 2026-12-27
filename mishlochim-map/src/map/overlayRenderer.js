@@ -5,7 +5,7 @@ import { G } from '../game/state.js';
 import { W } from '../geo/osmService.js';
 import { R } from '../game/route.js';
 import { cars, jams } from './traffic.js';
-import { map, camera, mpp } from './mapController.js';
+import { map, camera, mpp, isDeep } from './mapController.js';
 import { iconPath } from '../ui/icons.js';
 import { clamp, dist, move, lerpPt } from '../util.js';
 
@@ -78,11 +78,11 @@ function pin(p, color, icon, r, alpha = 1) {
   x.fillStyle = color; x.beginPath(); x.arc(0, 0, r - r * 0.15, 0, 7); x.fill(); const g = x.createLinearGradient(0, -r, 0, r * 0.3); g.addColorStop(0, 'rgba(255,255,255,.34)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.beginPath(); x.arc(0, 0, r - r * 0.15, 0, 7); x.fill();
   const s = r * 1.12 / 24; x.scale(s, s); x.translate(-12, -12); x.strokeStyle = '#FFFFFF'; x.lineWidth = 2.5; x.lineCap = x.lineJoin = 'round'; x.stroke(iconPath(icon)); x.restore();
 }
-function drawPins() {
+function drawPins(deep) {
   pins.shown = []; if (pins.hot) for (const s of pins.spots) { const p = P(s.at); if (!on(p, 160)) continue; const r = clamp(170 * scaleAt(s.at), 26, 240) * (0.94 + 0.06 * Math.sin(time * 2)), g = x.createRadialGradient(p[0], p[1], 0, p[0], p[1], r); g.addColorStop(0, `rgba(255,110,40,${clamp(0.28 + s.n * 0.02, 0, 0.55)})`); g.addColorStop(1, 'rgba(255,110,40,0)'); x.fillStyle = g; x.beginPath(); x.arc(p[0], p[1], r, 0, 7); x.fill(); }
   if (zoom < 13.8) return; const taken = new Set(), cell = zoom > 17 ? 38 : 46, busy = !!G.active, r = clamp(8 + (zoom - 14) * 1.5, 8, 13.5); const stops = busy ? new Set(G.active.stops.map(s => s.id)) : null, me = P(G.pos);
   for (const o of pins.list) {
-    if (!allowed(o.type) || stops?.has(o.id)) continue; const p = P(o.at); if (!on(p, 10) || (me && G.mode === 'ride' && Math.hypot(p[0] - me[0], p[1] - me[1]) < 30)) continue; const k = `${Math.floor(p[0] / cell)},${Math.floor(p[1] / cell)}`; if (taken.has(k) || pins.shown.length > 70) continue; taken.add(k); pin(p, COLORS.pin[o.type], o.type, r, busy ? 0.72 : 1); pins.shown.push({ o, p });
+    if (!allowed(o.type) || stops?.has(o.id)) continue; const far = deep ? dist(o.at, G.pos) : 0; if (far > 260) continue; const p = P(o.at); if (deep && p && me && Math.abs(p[0] - me[0]) < 46 && p[1] > me[1] - 100) continue; if (!on(p, 10) || (me && G.mode === 'ride' && Math.hypot(p[0] - me[0], p[1] - me[1]) < 30)) continue; const k = `${Math.floor(p[0] / cell)},${Math.floor(p[1] / cell)}`; if (taken.has(k) || pins.shown.length > 70) continue; taken.add(k); pin(p, COLORS.pin[o.type], o.type, deep ? clamp(16 - far * 0.035, 7, 14) : r, busy ? 0.72 : 1); pins.shown.push({ o, p });
   }
 }
 export const hitPin = px => pins.shown.map(s => ({ ...s, d: Math.hypot(s.p[0] - px[0], s.p[1] - px[1]) })).filter(s => s.d < 22).sort((a, b) => a.d - b.d)[0]?.o || null;
@@ -92,11 +92,11 @@ function tag(p, text, dark) {
   x.save(); x.font = '600 13px Rubik, sans-serif'; x.direction = 'rtl'; x.textAlign = 'center'; x.textBaseline = 'middle'; const tw = Math.min(220, x.measureText(text).width) + 20, left = clamp(p[0] - tw / 2, 6, w - tw - 6), y = p[1]; x.shadowColor = 'rgba(10,20,30,.3)'; x.shadowBlur = 8; x.shadowOffsetY = 2;
   x.fillStyle = dark ? COLORS.ink : '#FFFFFF'; pill(left, y - 15, tw, 30, 15); x.fill(); x.beginPath(); x.moveTo(p[0] - 6, y + 14); x.lineTo(p[0], y + 21); x.lineTo(p[0] + 6, y + 14); x.fill(); x.shadowColor = 'transparent'; x.fillStyle = dark ? '#FFFFFF' : COLORS.ink; x.fillText(text, left + tw / 2, y + 1, 220); x.restore();
 }
-function drawStops() {
+function drawStops(deep) {
   const o = G.active, list = o ? o.stops : G.offer?.show ? G.offer.stops : null; if (!list) return;
   list.forEach((s, i) => {
     if (o && i < o.at) return; const now = !o || i === o.at, p = P(s.at); if (!on(p, 200)) return; const pick = s.type === 'pickup', color = pick ? COLORS.pin[pinType(s)] : COLORS.drop, t = time * 0.6 + i * 0.3;
-    if (now) { for (let k = 0; k < 2; k++) { const f = (t + k * 0.5) % 1; ring(p, pick ? color : COLORS.drop, 18 + f * 24, (1 - f) * 0.7); } if (o && (o.phase === 'at_pickup' || o.phase === 'deliver')) { const m = scaleAt(s.at) * 45; for (let k = 0; k < 3; k++) { const f = (time * 0.45 + k / 3) % 1; ring(p, k % 2 ? COLORS.brand : COLORS.drop, Math.max(30, m * f), (1 - f) * 0.85); } } }
+    if (now && !deep) { for (let k = 0; k < 2; k++) { const f = (t + k * 0.5) % 1; ring(p, pick ? color : COLORS.drop, 18 + f * 24, (1 - f) * 0.7); } if (o && (o.phase === 'at_pickup' || o.phase === 'deliver')) { const m = scaleAt(s.at) * 45; for (let k = 0; k < 3; k++) { const f = (time * 0.45 + k / 3) % 1; ring(p, k % 2 ? COLORS.brand : COLORS.drop, Math.max(30, m * f), (1 - f) * 0.85); } } }
     pin(p, color, pick ? pinType(s) : 'home', now ? 19 : 13); if (now) tag([p[0], p[1] - 44], o && G.near120 && !pick ? s.bubble : pick ? s.name : s.label, pick || !G.near120);
   });
 }
@@ -124,7 +124,7 @@ function drawRain() { if (G.event?.kind !== 'rain' || G.mode !== 'ride') return;
 export function drawOverlay() {
   if (!cv || !w) return; time = performance.now() / 1000; fresh.drawn = true; x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, w, h); if (!calibrate()) return;
   x.save(); x.beginPath(); x.rect(0, 0, w, h - 24); x.clip(); // 24 הפיקסלים התחתונים שמורים ללוגו ולקרדיטים של המפה
-  drawJams(); drawRoute(); drawTraffic(); drawPins(); drawStops(); drawRider(); drawRain(); x.restore();
+  const deep = isDeep(zoom, tilt); if (!deep) { drawJams(); drawRoute(); drawTraffic(); } drawPins(deep); drawStops(deep); if (!deep) drawRider(); drawRain(); x.restore();
 }
 /* נקודה לאורך קו, לשימוש בציור ובנהיגה האוטומטית */
 export const alongLine = (coords, cum, s) => { let i = 1; while (i < cum.length - 1 && cum[i] < s) i++; const l = cum[i] - cum[i - 1]; return { at: lerpPt(coords[i - 1], coords[i], l ? clamp((s - cum[i - 1]) / l, 0, 1) : 0), i }; };

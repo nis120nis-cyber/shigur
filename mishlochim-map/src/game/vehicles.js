@@ -8,9 +8,10 @@ import { clamp, damp, angDiff, bearingTo, dist, inBox, lerpPt, RAD, toast } from
 import { G, veh, raining } from './state.js';
 import { sfx } from './audio.js';
 
-/* stick: כיוון ועוצמה מהג׳ויסטיק, כבר מתורגמים לכיוון על המפה */
-export const keys = { gas: 0, brake: 0, left: 0, right: 0 }, stick = { on: false, bearing: 0, power: 0 };
-export const releaseKeys = () => { for (const k in keys) keys[k] = 0; stick.on = false; };
+/* stick: כיוון ועוצמה מהג׳ויסטיק, כבר מתורגמים לכיוון על המפה.
+   במבט מאחורי הנהג (wheel) הוא כידון: ימינה ושמאלה מסובבים, למטה בולם ונוסע אחורה */
+export const keys = { gas: 0, brake: 0, left: 0, right: 0 }, stick = { on: false, bearing: 0, power: 0, wheel: false, turn: 0, back: false };
+export const releaseKeys = () => { for (const k in keys) keys[k] = 0; stick.on = stick.back = false; stick.turn = 0; };
 export function boost() { if (G.mode !== 'ride' || G.boostCd > 0) return; G.boost = 1.8; G.boostCd = 6; G.horn = 1; sfx.horn(G.vehicle === 'moped'); }
 export const manual = () => stick.on || keys.gas || keys.brake || keys.left || keys.right;
 
@@ -28,19 +29,19 @@ function autopilot(dt) {
 export function physics(dt) {
   const v = veh(), top = topSpeed(); G.boost = Math.max(0, G.boost - dt); G.boostCd = Math.max(0, G.boostCd - dt); G.horn = Math.max(0, G.horn - dt * 1.4); G.moved = 0;
   if (G.auto && manual()) { G.auto = false; toast('חזרת לנהיגה ידנית', '', 1400); } if (G.auto && G.active && R.coords) { autopilot(dt); drain(v); return; }
-  const gas = keys.gas || (stick.on && stick.power > 0.12) || G.boost > 0, bite = 1 - 0.5 * Math.max(0, Math.abs(G.steer) - 0.35), cap = (stick.on ? top * clamp(stick.power * 1.1, 0.25, 1) : top) * bite; // בפנייה חדה מאטים מעט
+  const back = keys.brake || (stick.on && stick.back), gas = keys.gas || (stick.on && stick.power > 0.12 && !stick.back) || G.boost > 0, bite = 1 - 0.5 * Math.max(0, Math.abs(G.steer) - 0.35), cap = (stick.on ? top * clamp(stick.power * 1.1, 0.25, 1) : top) * bite; // בפנייה חדה מאטים מעט
   if (gas && G.speed < cap) G.speed = Math.min(cap, G.speed + v.acc * (G.boost > 0 ? 2 : 1) * (1 - Math.max(0, G.speed) / top * 0.55) * dt); else if (G.speed > cap) G.speed = Math.max(cap, G.speed - 20 * dt);
-  if (keys.brake) G.speed = G.speed > 0 ? Math.max(0, G.speed - (raining() ? 20 : 28) * dt) : Math.max(-2.5, G.speed - 4 * dt); else if (!gas) G.speed -= Math.sign(G.speed) * Math.min(Math.abs(G.speed), (2.2 + Math.abs(G.speed) * 0.35) * dt);
-  let want = keys.right - keys.left; if (stick.on && stick.power > 0.12) { const d = angDiff(G.heading, stick.bearing); want = clamp(d / 28, -1, 1); if (Math.abs(d) > 100) G.speed *= Math.exp(-2.5 * dt); }
+  if (back) G.speed = G.speed > 0 ? Math.max(0, G.speed - (raining() ? 20 : 28) * dt) : Math.max(-2.5, G.speed - 4 * dt); else if (!gas) G.speed -= Math.sign(G.speed) * Math.min(Math.abs(G.speed), (2.2 + Math.abs(G.speed) * 0.35) * dt);
+  let want = keys.right - keys.left; if (stick.on && stick.wheel) want = stick.turn; else if (stick.on && stick.power > 0.12) { const d = angDiff(G.heading, stick.bearing); want = clamp(d / 28, -1, 1); if (Math.abs(d) > 100) G.speed *= Math.exp(-2.5 * dt); }
   G.steer = damp(G.steer, want, 9, dt); const pace = Math.abs(G.speed), grip = Math.min(1, pace / 2.5) * (1 - 0.45 * Math.min(1, pace / 40)); G.heading = (G.heading + G.steer * v.turn * grip * Math.sign(G.speed || 1) * dt + 360) % 360; G.lean = damp(G.lean, G.steer * Math.min(1, pace / 7), 8, dt);
   const m = G.speed * dt; if (Math.abs(m) < 1e-4) return; const parts = Math.ceil(Math.abs(m) / 0.5), r = { hit: 0 }; for (let i = 0; i < parts; i++) { const q = moveRider(G.pos, G.heading, m / parts); G.pos = q.pos; r.hit = Math.max(r.hit, q.hit); } // צעדים קצרים, כדי לא לדלג מעל קיר
    G.moved = Math.abs(m); drain(v);
   if (r.hit > 0.15) { if (r.hit > 0.5 && pace > 4 && G.t > bumpAt) { sfx.bump(); bumpAt = G.t + 0.8; } G.speed *= Math.exp(-r.hit * 4 * dt); }
   // מגנט עדין: רק כשנוסעים בערך לאורך הכביש ולא פונים בכוח
   const near = nearestRoad(G.pos, x => DRIVABLE.has(x.cls) || x.cls === 'pedestrian' || x.cls === 'service');
-  if (near && near.d < 15 && pace > 2 && G.speed > 0) { let along = bearingTo(near.a, near.b); if (Math.abs(angDiff(G.heading, along)) > 90) along = (along + 180) % 360; const d = angDiff(G.heading, along), soft = 1 - Math.min(1, Math.abs(keys.right - keys.left) + (stick.on ? clamp(Math.abs(angDiff(G.heading, stick.bearing)) / 45, 0, 0.8) : 0)); if (Math.abs(d) < 34) { G.heading = (G.heading + d * (1 - Math.exp(-2.4 * soft * dt)) + 360) % 360; if (near.d > 1.2) G.pos = lerpPt(G.pos, near.at, (1 - Math.exp(-1.5 * soft * dt)) * (1 - 1.2 / near.d)); } }
+  if (near && near.d < 15 && pace > 2 && G.speed > 0) { let along = bearingTo(near.a, near.b); if (Math.abs(angDiff(G.heading, along)) > 90) along = (along + 180) % 360; const d = angDiff(G.heading, along), soft = 1 - Math.min(1, Math.abs(keys.right - keys.left) + (stick.on && stick.wheel ? Math.abs(stick.turn) * 1.6 : stick.on ? clamp(Math.abs(angDiff(G.heading, stick.bearing)) / 45, 0, 0.8) : 0)); if (Math.abs(d) < 34) { G.heading = (G.heading + d * (1 - Math.exp(-2.4 * soft * dt)) + 360) % 360; if (near.d > 1.2) G.pos = lerpPt(G.pos, near.at, (1 - Math.exp(-1.5 * soft * dt)) * (1 - 1.2 / near.d)); } }
   if (!inBox(G.pos)) { const [w, s, e, n] = CONFIG.BBOX; G.pos = [clamp(G.pos[0], w, e), clamp(G.pos[1], s, n)]; G.speed = 0; }
 }
 function drain(v) { G.dist += G.moved; G.energy = Math.max(0, G.energy - G.moved / v.range * 100 * (G.boost > 0 ? 2 : 1)); }
 /* תרגום הג׳ויסטיק מכיוון על המסך לכיוון על המפה */
-export function setStick(dx, dy, mapHeading) { const l = Math.hypot(dx, dy); stick.on = true; stick.power = Math.min(1, l); if (l > 0.05) stick.bearing = (Math.atan2(dx, -dy) / RAD + mapHeading + 360) % 360; }
+export function setStick(dx, dy, mapHeading, wheel = false) { const l = Math.hypot(dx, dy), ax = Math.max(0, Math.abs(dx) - 0.12) / 0.88; stick.on = true; stick.wheel = wheel; stick.turn = wheel ? Math.sign(dx) * ax ** 1.4 : 0; stick.back = wheel && dy > 0.55; stick.power = Math.min(1, l); if (l > 0.05) stick.bearing = (Math.atan2(dx, -dy) / RAD + mapHeading + 360) % 360; }
