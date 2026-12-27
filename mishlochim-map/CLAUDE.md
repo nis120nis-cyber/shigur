@@ -58,7 +58,11 @@ VITE_SATELLITE_MAX_ZOOM=15
 
 ## העלאה ל־Cloudflare
 
-`wrangler.jsonc` בונה ומעלה את `dist`. ב־Cloudflare מחברים את המאגר כ־Worker חדש בשם `mishlochim-map`, עם Root directory (Path) `mishlochim-map` ו־Deploy command `npx wrangler deploy`. את משתני `VITE_*` מגדירים תחת Settings ← Build ← Variables and secrets, כי הם נקראים בזמן הבנייה. אחרי שינוי שלהם צריך בנייה חדשה.
+המשחק עולה דרך הפרויקט הקיים `mishlochim`: הקובץ `mishlochim/wrangler.jsonc` בונה את התיקייה הזאת ומעלה את `dist`. כל מיזוג ל־main מעלה גרסה חדשה.
+
+את משתני `VITE_*` מגדירים ב־Cloudflare תחת Settings ← Build ← Variables and secrets, כי הם נקראים בזמן הבנייה. אחרי שינוי שלהם צריך בנייה חדשה.
+
+לפרויקט נפרד: `wrangler.jsonc` שבתיקייה הזאת, עם Path ‏`mishlochim-map` ו־Deploy command ‏`npx wrangler deploy`.
 
 ## איפה מכווננים
 

@@ -1,7 +1,9 @@
 {
-  // 3D delivery game שליח על אמת: one static page, no server code and no build step.
+  // The Cloudflare project "mishlochim" serves the newer game from ../mishlochim-map.
+  // The earlier 3D game stays in ./public. To serve it again, drop "build" and set directory to "./public".
   "name": "mishlochim",
   "compatibility_date": "2026-10-01",
   "workers_dev": true,
-  "assets": { "directory": "./public" }
+  "build": { "command": "cd ../mishlochim-map && npm ci && npm run build" },
+  "assets": { "directory": "../mishlochim-map/dist" }
 }
