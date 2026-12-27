@@ -1,0 +1,7 @@
+{
+  // 3D delivery game שליח על אמת: one static page, no server code and no build step.
+  "name": "mishlochim",
+  "compatibility_date": "2026-10-01",
+  "workers_dev": true,
+  "assets": { "directory": "./public" }
+}
