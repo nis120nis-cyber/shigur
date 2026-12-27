@@ -284,7 +284,7 @@ kbd{font:600 13px var(--font);background:var(--soft);border-radius:6px;padding:3
 
 <div class="modal" id="status" role="alertdialog" aria-labelledby="stTitle" hidden><div class="box">
   <h2 id="stTitle"></h2><p id="stText"></p>
-  <ol id="stSteps"><li>מורידים את קובץ ה־<bdi>.html</bdi> למחשב.</li><li>פותחים אותו ישירות ב־<bdi>Chrome</bdi> או <bdi>Edge</bdi>, לא בתוך חלון תצוגה מקדימה.</li><li>מוודאים שיש חיבור לאינטרנט.</li></ol>
+  <ol id="stSteps"><li>מורידים את קובץ ה־<bdi>.html</bdi> למכשיר.</li><li>פותחים אותו ישירות ב־<bdi>Chrome</bdi> או <bdi>Edge</bdi>, לא בתוך חלון תצוגה מקדימה.</li><li>מוודאים שיש חיבור לאינטרנט.</li></ol>
   <div class="why" id="stWhy" hidden></div>
   <div class="stack"><button class="btn main wide" id="stRetry">ניסיון נוסף</button></div>
 </div></div>
@@ -717,7 +717,7 @@ async function osrmRoute(points) {
   return { legs, distance: route.distance, waypoints: j.waypoints };
 }
 /* Nominatim דוחה בקשות בלי Referer, כלומר כל קובץ שנפתח ב־file://. שם פונים ישר ל־Photon ול־Overpass. */
-const NOMINATIM_OK = /^https?:$/.test(location.protocol) && window.origin !== 'null';
+const NOMINATIM_OK = /^https?:$/.test(location.protocol) && window.origin !== 'null'; // גם דף בארגז חול לא שולח Referer
 const revCache = new Map();
 async function reverseNow(p) {
   if (NOMINATIM_OK) try {
@@ -737,12 +737,13 @@ function reverse(p) {
 }
 /* חיפוש יישוב לפי שם ישירות ב־OpenStreetMap, כששירותי החיפוש לא זמינים */
 async function searchPlaces(q) {
-  const [w, s, e, n] = CONFIG.BBOX, re = q.replace(/[^\p{L}\p{N}\s'"׳״-]/gu, '').replace(/[-\s'"׳״]+/g, '.*');
-  if ((re.match(/\p{L}/gu) || []).length < 2) return [];
-  const query = `[out:json][timeout:20];nwr["place"~"^(city|town|village|hamlet|suburb|neighbourhood|isolated_dwelling)$"]["${/[\u0590-\u05FF]/.test(re) ? 'name' : 'name:en'}"~"${re}",i](${s},${w},${n},${e});out tags center 40;`;
+  // שם מדויק נענה בשנייה־שתיים; ביטוי רגולרי על כל הארץ לוקח לשרת עשרות שניות
+  const [w, s, e, n] = CONFIG.BBOX, name = q.replace(/["\\\n]/g, '').replace(/\s+/g, ' ').trim(); if (name.length < 2) return [];
+  const at = `(${s},${w},${n},${e})`, en = name.toLowerCase().replace(/(^|[\s-])\p{L}/gu, c => c.toUpperCase());
+  const query = `[out:json][timeout:20];(${/[\u0590-\u05FF]/.test(name) ? `nwr["name"="${name}"]["place"]${at};nwr["name:he"="${name}"]["place"]${at};` : `nwr["name:en"="${en}"]["place"]${at};`});out tags center 20;`;
   let err;
-  for (const url of CONFIG.OVERPASS_ENDPOINTS) try {
-    const j = await overpassQ.add(() => fetchJson(url, { method: 'POST', timeout: 28000, body: new URLSearchParams({ data: query }) }), 5);
+  for (const url of [1, 2, 3, 4, 5].flatMap(() => CONFIG.OVERPASS_ENDPOINTS)) try {
+    const j = await overpassQ.add(() => fetchJson(url, { method: 'POST', timeout: 14000, body: new URLSearchParams({ data: query }) }), 5);
     const rank = { city: 0, town: 1, village: 2, hamlet: 3 }, he = { city: 'עיר', town: 'עיר', village: 'יישוב', hamlet: 'יישוב', suburb: 'שכונה', neighbourhood: 'שכונה', isolated_dwelling: 'יישוב' };
     return j.elements.map(o => ({ title: o.tags['name:he'] || o.tags.name, sub: he[o.tags.place], at: [o.lon ?? o.center?.lon, o.lat ?? o.center?.lat], k: (rank[o.tags.place] ?? 4) + (o.tags['name:he'] || o.tags.name || '').length / 40 }))
       .filter((r, i, l) => r.title && l.findIndex(o => o.title === r.title && dist(o.at, r.at) < 3000) === i).sort((x, y) => x.k - y.k).slice(0, 6);
@@ -1555,7 +1556,7 @@ $('geoBtn').onclick = () => {
     searchMsg(''); startAt(at);
   }, err => {
     $('geoBtn').disabled = false;
-    searchMsg(err.code === 1 ? 'אין הרשאה למיקום. אפשר לאשר אותה בסרגל הכתובת, או לחפש יישוב.' : 'לא הצלחנו לאתר אותך. חפש יישוב או בחר נקודה על המפה.', true);
+    searchMsg(err.code === 1 ? window.origin === 'null' && location.protocol !== 'file:' ? 'האתר שמארח את המשחק חוסם איתור מיקום. חפש יישוב או הקש על המפה.' : 'אין הרשאה למיקום. אפשר לאשר אותה בסרגל הכתובת, או לחפש יישוב.' : 'לא הצלחנו לאתר אותך. חפש יישוב או בחר נקודה על המפה.', true);
   }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 });
 };
 
