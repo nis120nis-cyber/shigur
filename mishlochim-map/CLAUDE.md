@@ -9,7 +9,7 @@ npm run dev                  # http://localhost:5173
 npm run build                # התוצאה בתיקייה dist
 ```
 
-אחרי כל שינוי ב־`.env.local` מפעילים מחדש את `npm run dev`. בלי שום הגדרה נפתח מסך הסבר, ואפשר לשחק ממנו על מפה בהירה בלי לוויין.
+אחרי כל שינוי ב־`.env.local` מפעילים מחדש את `npm run dev`. בלי שום הגדרה המשחק נפתח ישר על מפה בהירה, בלי לוויין ובלי מפתח.
 
 ## אפשרות 1: Google Maps Hybrid
 
@@ -76,6 +76,7 @@ VITE_SATELLITE_MAX_ZOOM=15
 | הלוח התחתון: מראה | `#sheet`, `.turn`, `.steps`, `.pills` ב־`src/ui/styles.css` |
 | הלוח התחתון: תוכן | `src/ui/bottomSheet.js` |
 | מהירות, היגוי וסוללה | `VEHICLES` ב־`src/config.js` |
+| ציור השליח והאנימציה שלו | `src/map/rider.js` |
 | זום והטיה | `CAMERA` ב־`src/config.js` |
 | אורך משמרת ומרחק מסירה | `CONFIG` ב־`src/config.js` |
 

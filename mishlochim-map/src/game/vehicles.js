@@ -14,25 +14,27 @@ export const releaseKeys = () => { for (const k in keys) keys[k] = 0; stick.on =
 export function boost() { if (G.mode !== 'ride' || G.boostCd > 0) return; G.boost = 1.8; G.boostCd = 6; G.horn = 1; sfx.horn(G.vehicle === 'moped'); }
 export const manual = () => stick.on || keys.gas || keys.brake || keys.left || keys.right;
 
-export function topSpeed() { const v = veh(); let top = v.max * (G.boost > 0 ? 1.4 : 1) * (raining() ? 0.92 : 1) * (G.jam ? 1 - (1 - v.jam) * (G.jam === 2 ? 1.2 : 0.75) : 1); return G.energy <= 0 ? Math.min(top, 3.6) : top; }
+export function topSpeed() { const v = veh(); let top = v.max * (G.boost > 0 ? 1.4 : 1) * (raining() ? 0.92 : 1) * (G.jam ? 1 - (1 - v.jam) * (G.jam === 2 ? 1.2 : 0.75) : 1); if (G.stopD < 70) top = Math.min(top, 5 + G.stopD * 0.24); // מאט לבד ליד היעד, כדי לא לפספס אותו
+  return G.energy <= 0 ? Math.min(top, 3.6) : top; }
 let bumpAt = 0;
 function autopilot(dt) {
   const left = remaining(), v = veh(), wait = G.active?.phase === 'at_pickup' || G.active?.phase === 'deliver';
   // האטה לפני עיקול חד ולפני העצירה
-  let bend = 0; for (const d of [6, 14, 24]) if (R.s + d < R.len) { const a = alongLine(R.coords, R.cum, R.s), b = alongLine(R.coords, R.cum, R.s + d); if (dist(a.at, b.at) > 1) bend = Math.max(bend, Math.abs(angDiff(G.heading, bearingTo(a.at, b.at))) * (1 - d / 40)); }
-  const want = left < 2 || (wait && left < 14) ? 0 : Math.min(topSpeed() * 0.94, 3 + left * 0.42, topSpeed() * (1 - clamp(bend - 14, 0, 70) / 100));
-  G.speed = want > G.speed ? Math.min(want, G.speed + v.acc * 0.8 * dt) : Math.max(want, G.speed - 11 * dt); const s = Math.min(R.len, R.s + G.speed * dt), p = alongLine(R.coords, R.cum, s), ahead = alongLine(R.coords, R.cum, Math.min(R.len, s + 5));
+  let bend = 0; for (const d of [9, 22, 44]) if (R.s + d < R.len) { const a = alongLine(R.coords, R.cum, R.s), b = alongLine(R.coords, R.cum, R.s + d); if (dist(a.at, b.at) > 1) bend = Math.max(bend, Math.abs(angDiff(G.heading, bearingTo(a.at, b.at))) * (1 - d / 75)); }
+  const want = left < 2 || (wait && left < 14) ? 0 : Math.min(topSpeed() * 0.94, 3 + left * 0.6, topSpeed() * (1 - clamp(bend - 14, 0, 62) / 82));
+  G.speed = want > G.speed ? Math.min(want, G.speed + v.acc * 0.8 * dt) : Math.max(want, G.speed - 34 * dt); const s = Math.min(R.len, R.s + G.speed * dt), p = alongLine(R.coords, R.cum, s), ahead = alongLine(R.coords, R.cum, Math.min(R.len, s + 5));
   const goal = p.at, gap = dist(G.pos, goal); G.pos = gap > 60 ? goal : lerpPt(G.pos, goal, 1 - Math.exp(-(8 + G.speed) * dt)); const face = dist(goal, ahead.at) > 0.5 ? bearingTo(goal, ahead.at) : G.heading, turn = angDiff(G.heading, face); G.heading = (G.heading + turn * (1 - Math.exp(-7 * dt)) + 360) % 360; G.lean = damp(G.lean, clamp(turn / 40, -1, 1), 6, dt); G.moved = G.speed * dt; R.s = s; R.i = p.i; R.at = p.at;
 }
 export function physics(dt) {
   const v = veh(), top = topSpeed(); G.boost = Math.max(0, G.boost - dt); G.boostCd = Math.max(0, G.boostCd - dt); G.horn = Math.max(0, G.horn - dt * 1.4); G.moved = 0;
   if (G.auto && manual()) { G.auto = false; toast('חזרת לנהיגה ידנית', '', 1400); } if (G.auto && G.active && R.coords) { autopilot(dt); drain(v); return; }
-  const gas = keys.gas || (stick.on && stick.power > 0.12) || G.boost > 0, cap = stick.on ? top * clamp(stick.power * 1.1, 0.25, 1) : top;
-  if (gas && G.speed < cap) G.speed = Math.min(cap, G.speed + v.acc * (G.boost > 0 ? 2 : 1) * (1 - Math.max(0, G.speed) / top * 0.55) * dt); else if (G.speed > cap) G.speed = Math.max(cap, G.speed - 9 * dt);
-  if (keys.brake) G.speed = G.speed > 0 ? Math.max(0, G.speed - (raining() ? 11 : 15) * dt) : Math.max(-2.5, G.speed - 4 * dt); else if (!gas) G.speed -= Math.sign(G.speed) * Math.min(Math.abs(G.speed), (2.2 + Math.abs(G.speed) * 0.35) * dt);
+  const gas = keys.gas || (stick.on && stick.power > 0.12) || G.boost > 0, bite = 1 - 0.5 * Math.max(0, Math.abs(G.steer) - 0.35), cap = (stick.on ? top * clamp(stick.power * 1.1, 0.25, 1) : top) * bite; // בפנייה חדה מאטים מעט
+  if (gas && G.speed < cap) G.speed = Math.min(cap, G.speed + v.acc * (G.boost > 0 ? 2 : 1) * (1 - Math.max(0, G.speed) / top * 0.55) * dt); else if (G.speed > cap) G.speed = Math.max(cap, G.speed - 20 * dt);
+  if (keys.brake) G.speed = G.speed > 0 ? Math.max(0, G.speed - (raining() ? 20 : 28) * dt) : Math.max(-2.5, G.speed - 4 * dt); else if (!gas) G.speed -= Math.sign(G.speed) * Math.min(Math.abs(G.speed), (2.2 + Math.abs(G.speed) * 0.35) * dt);
   let want = keys.right - keys.left; if (stick.on && stick.power > 0.12) { const d = angDiff(G.heading, stick.bearing); want = clamp(d / 28, -1, 1); if (Math.abs(d) > 100) G.speed *= Math.exp(-2.5 * dt); }
-  G.steer = damp(G.steer, want, 9, dt); const pace = Math.abs(G.speed), grip = Math.min(1, pace / 2.5) * (1 - 0.45 * Math.min(1, pace / 20)); G.heading = (G.heading + G.steer * v.turn * grip * Math.sign(G.speed || 1) * dt + 360) % 360; G.lean = damp(G.lean, G.steer * Math.min(1, pace / 7), 8, dt);
-  const m = G.speed * dt; if (Math.abs(m) < 1e-4) return; const r = moveRider(G.pos, G.heading, m); G.pos = r.pos; G.moved = Math.abs(m); drain(v);
+  G.steer = damp(G.steer, want, 9, dt); const pace = Math.abs(G.speed), grip = Math.min(1, pace / 2.5) * (1 - 0.45 * Math.min(1, pace / 40)); G.heading = (G.heading + G.steer * v.turn * grip * Math.sign(G.speed || 1) * dt + 360) % 360; G.lean = damp(G.lean, G.steer * Math.min(1, pace / 7), 8, dt);
+  const m = G.speed * dt; if (Math.abs(m) < 1e-4) return; const parts = Math.ceil(Math.abs(m) / 0.5), r = { hit: 0 }; for (let i = 0; i < parts; i++) { const q = moveRider(G.pos, G.heading, m / parts); G.pos = q.pos; r.hit = Math.max(r.hit, q.hit); } // צעדים קצרים, כדי לא לדלג מעל קיר
+   G.moved = Math.abs(m); drain(v);
   if (r.hit > 0.15) { if (r.hit > 0.5 && pace > 4 && G.t > bumpAt) { sfx.bump(); bumpAt = G.t + 0.8; } G.speed *= Math.exp(-r.hit * 4 * dt); }
   // מגנט עדין: רק כשנוסעים בערך לאורך הכביש ולא פונים בכוח
   const near = nearestRoad(G.pos, x => DRIVABLE.has(x.cls) || x.cls === 'pedestrian' || x.cls === 'service');

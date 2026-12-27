@@ -33,7 +33,7 @@ async function resolveStop(src, wp, type) {
 }
 
 let seq = 0;
-const timeLimit = o => Math.round(o.dist / (veh().max * 0.55) + 40 + o.stops.length * 14);
+const timeLimit = o => Math.round(o.dist / (veh().max * 0.45) + 40 + o.stops.length * 14);
 function pickNear(list) { const w = list.map(o => 1 / (o.d + 300) ** 2); let r = Math.random() * w.reduce((a, b) => a + b, 0); return list.find((o, i) => (r -= w[i]) <= 0) || list[0]; }
 export async function makeOffer() {
   if (G.making || G.offer || G.active) return; G.making = true; const token = G.token;
@@ -76,12 +76,13 @@ async function reroute() {
 export const stopDistance = () => { const s = stop(); return s ? Math.min(dist(G.pos, s.snap), dist(G.pos, s.at)) : Infinity; };
 export const eta = () => { const o = G.active; if (!o) return 0; return (remaining() + R.off) / (veh().max * 0.72); };
 export function tickOrders(dt) {
+  G.stopD = Infinity;
   const o = G.active;
   if (!o) { if (G.offer && !G.offer.busy && G.t - G.offer.born > G.offer.ttl) { G.offer = null; G.nextOffer = G.t + 4; hooks.offer(); } if (G.shift > 20 && !G.offer && !G.making && G.t > G.nextOffer) makeOffer(); return; }
   o.left -= dt; if (o.picked) o.warmth -= dt * 100 / (o.limit * 1.15) * veh().cool * (raining() ? 1.3 : 1);
   if (o.left <= 0) return finish(false, 'הזמן נגמר. ההזמנה בוטלה.'); if (o.warmth <= 0) return finish(false, 'האוכל התקרר. הלקוח ביטל.');
   if (R.offT > 2 && !rerouting && G.t > rerouteAt) reroute();
-  const d = stopDistance(), inside = d < CONFIG.ARRIVE_RADIUS; G.near120 = d < CONFIG.BUBBLE_RADIUS;
+  const d = G.stopD = stopDistance(), inside = d < CONFIG.ARRIVE_RADIUS; G.near120 = d < CONFIG.BUBBLE_RADIUS;
   if (o.phase === 'to_pickup' && inside && Math.abs(G.speed) < 7) { o.phase = 'at_pickup'; o.wait = 0; sfx.ping(); hooks.leg(true); }
   else if (o.phase === 'at_pickup') {
     if (d > CONFIG.ARRIVE_RADIUS + 25) { o.phase = 'to_pickup'; hooks.leg(true); return; } o.wait += dt; if (o.wait < 2.4) return;
