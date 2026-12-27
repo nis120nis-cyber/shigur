@@ -44,7 +44,7 @@ way["building"]${named}${at};out tags center 80;
 way["leisure"="park"]${named}${at};out tags center 40;
 nwr["amenity"~"^(fuel|charging_station)$"]${at};out tags center 90;
 nwr["place"~"^(city|town|village|hamlet|isolated_dwelling|suburb|neighbourhood|quarter)$"]${named}${bbox(c, r + 6000)};out tags center 160;
-(way["highway"~"^(${ROADS})$"]${named}${at};way["highway"~"^(${LINKS})$"][!"name"]${at};);out tags geom ${r > 1500 ? 2800 : 2300};`;
+(way["highway"~"^(${ROADS})$"]${named}${at};way["highway"~"^(${LINKS})$"][!"name"]${at};);out tags geom ${roadCap(r)};`;
 }
 function detailQuery(c, r) {
   const at = bbox(c, r);
@@ -56,12 +56,16 @@ node["highway"="traffic_signals"]${at};out body 300;`;
 const r5 = v => Math.round(v * 1e5) / 1e5, r6 = v => Math.round(v * 1e6) / 1e6;
 const flat = (geom, r) => { const g = []; for (const q of geom) if (q) g.push(r(q.lon), r(q.lat)); return g; };
 
+/* שם שאפשר לקרוא: עברית, אחרת השם המקומי אם הוא באותיות עבריות או לטיניות, אחרת אנגלית */
+const READABLE = /[\u0590-\u05FFA-Za-z\u00C0-\u024F]/;
+export const nameOf = (t, k = 'name') => (t[`${k}:he`] || (READABLE.test(t[k] || '') ? t[k] : t[`${k}:en`] || t[`${k}:latin`] || (k === 'name' && t.int_name) || t[`${k}:ja-Latn`] || t[`${k}:ja_rm`] || t[`${k}:zh-Latn-pinyin`] || t[`${k}:ko-Latn`] || t[k]) || '').trim();
+const roadCap = r => r > 1500 ? 2800 : r <= CONFIG.DENSE_RADIUS ? 3500 : 2300;
 function parseZone(json, center, r) {
-  const z = { c: center, r, t: Date.now(), p: [], a: [], b: [], s: [], w: [], l: [], d: [] }, seen = new Set();
+  const z = { c: center, r, t: Date.now(), full: (json.elements || []).filter(e => e.geometry && e.tags?.highway).length >= roadCap(r) ? 1 : 0, p: [], a: [], b: [], s: [], w: [], l: [], d: [] }, seen = new Set();
   for (const e of json.elements || []) {
     const t = e.tags || {}, id = e.type[0] + e.id;
     if (seen.has(id)) continue;
-    const name = (t['name:he'] || t.name || '').trim();
+    const name = nameOf(t);
     if (e.geometry && t.highway) {
       const g = flat(e.geometry, r5);
       if ((name || DRIVABLE.has(t.highway)) && g.length >= 4) { seen.add(id); z.w.push([id, t.highway, name, t.name && t.name !== name ? t.name : 0, g, t.oneway === '-1' ? -1 : t.oneway === 'yes' || t.junction === 'roundabout' ? 1 : 0]); }
@@ -70,7 +74,7 @@ function parseZone(json, center, r) {
     const lng = r5(e.lon ?? e.center?.lon ?? NaN), lat = r5(e.lat ?? e.center?.lat ?? NaN);
     if (!Number.isFinite(lng) || !Number.isFinite(lat)) continue;
     seen.add(id);
-    const street = (t['addr:street:he'] || t['addr:street'] || '').trim(), no = /\?/.test(t['addr:housenumber'] || '') ? '' : (t['addr:housenumber'] || '').trim(), city = (t['addr:city:he'] || t['addr:city'] || '').trim();
+    const street = nameOf(t, 'addr:street'), no = /\?/.test(t['addr:housenumber'] || '') ? '' : (t['addr:housenumber'] || '').trim(), city = nameOf(t, 'addr:city');
     if (t.leisure === 'park') z.d.push([id, name, lng, lat]);
     else if (t.place) z.l.push([name, t.place, lng, lat]);
     else if (t.amenity === 'fuel' || t.amenity === 'charging_station') z.s.push([id, t.amenity === 'fuel' ? 1 : 0, name || (t['brand:he'] || t.brand || ''), lng, lat]);
@@ -88,7 +92,7 @@ function parseDetail(json, center, r) {
     const t = e.tags || {}, id = e.type[0] + e.id;
     if (e.geometry && t.building) { if (!/^(roof|canopy|carport|no)$/.test(t.building)) { const g = flat(e.geometry, r6); if (g.length >= 8) z.g.push([id, g]); } }
     else if (e.geometry) { const g = flat(e.geometry, r5); if (g.length >= 8) z.k.push([id, g]); }
-    else if (t.highway === 'traffic_signals' && Number.isFinite(e.lon)) z.n.push([id, 's', r6(e.lon), r6(e.lat), t['name:he'] || t.name || '']);
+    else if (t.highway === 'traffic_signals' && Number.isFinite(e.lon)) z.n.push([id, 's', r6(e.lon), r6(e.lat), nameOf(t)]);
   }
   return z;
 }
@@ -99,9 +103,9 @@ async function fetchZone(kind, center, r, opt) {
 }
 
 /* ---------- העולם הטעון ---------- */
-export const W = { center: null, radius: 0, detail: null, pois: new Map(), addr: new Map(), pub: new Map(), stations: new Map(), greens: new Map(), roads: new Map(), places: new Map(), buildings: new Map(), parks: new Map(), nodes: new Map(), grid: new Map(), joints: new Map(), heName: new Map(), bad: new Set() };
+export const W = { center: null, radius: 0, dense: null, detail: null, pois: new Map(), addr: new Map(), pub: new Map(), stations: new Map(), greens: new Map(), roads: new Map(), places: new Map(), buildings: new Map(), parks: new Map(), nodes: new Map(), grid: new Map(), joints: new Map(), heName: new Map(), bad: new Set() };
 const CELL = 0.0012, jointKey = p => `${p[0].toFixed(5)},${p[1].toFixed(5)}`;
-export function clearWorld() { for (const v of Object.values(W)) if (v?.clear) v.clear(); W.center = W.detail = null; W.radius = 0; }
+export function clearWorld() { for (const v of Object.values(W)) if (v?.clear) v.clear(); W.center = W.detail = W.dense = null; W.radius = 0; }
 function mergeZone(z) {
   for (const [id, tier, kind, name, lng, lat, street, no, city] of z.p) if (!W.pois.has(id)) W.pois.set(id, { id, tier, kind, name, at: [lng, lat], street, no, city });
   for (const [id, street, no, city, lng, lat] of z.a) W.addr.set(id, { id, street, no, city, at: [lng, lat] });
@@ -200,9 +204,15 @@ export async function loadAdaptive(center, { alive, say, signal }) {
     catch (e) { if (i && alive() && pickupList().length && dropList().length) return; throw e; }
     if (!alive()) return;
     mergeZone(z); W.center = z.c; W.radius = r;
+    if (!i) W.dense = z.full ? z.c : null;
     const near = l => l.filter(o => dist(o.at, center) < r * 1.2).length;
     if (near(pickupList()) >= CONFIG.MIN_PICKUPS && near(dropList()) >= CONFIG.MIN_DROPS) return;
   }
+}
+/* מרכז עיר צפוף: משלים ברקע את הרחובות שהשרת חתך. מחזיר true אם נוסף משהו. */
+export async function loadDense({ alive, signal }) {
+  const c = W.dense; if (!c) return false; W.dense = null;
+  const z = await fetchZone('main', c, CONFIG.DENSE_RADIUS, { signal, rounds: 2 }); if (!alive()) return false; mergeZone(z); W.radius = CONFIG.DENSE_RADIUS; return true;
 }
 /* בניינים ופרטי רחוב סביב נקודה. מחזיר true אם נוסף משהו. */
 export async function loadDetail(center, { alive, signal }) {
@@ -224,7 +234,7 @@ export function streamWorld(pos, { alive, onMain, onDetail }) {
   const ready = s => !s.busy && Date.now() >= s.next, here = [...pos];
   if (W.center && ready(stream.main) && dist(pos, W.center) > W.radius * CONFIG.STREAM_AT) run(stream.main, async () => {
     await loadAdaptive(here, { alive }); if (!alive()) return;
-    prune(here, Math.max(6000, W.radius * 2.2)); onMain(); const t = townAt(here); toast(t ? `נטען אזור חדש: ${t}` : 'נטען אזור חדש');
+    prune(here, Math.max(6000, W.radius * 2.2)); onMain(); const t = townAt(here); toast(t ? `נטען אזור חדש: ${t}` : 'נטען אזור חדש'); if (await loadDense({ alive })) onMain();
   });
   if (ready(stream.detail) && (!W.detail || dist(pos, W.detail) > CONFIG.DETAIL_RADIUS * CONFIG.DETAIL_STREAM_AT)) run(stream.detail, async () => { if (await loadDetail(here, { alive })) onDetail(); });
 }

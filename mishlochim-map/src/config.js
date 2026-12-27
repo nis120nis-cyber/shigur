@@ -1,5 +1,5 @@
 /* כל הכתובות, המכסות וערכי הכוונון. אין כאן שום עיר, רחוב או עסק:
-   הקואורדינטות היחידות הן המסגרת של ישראל כולה. */
+   הקואורדינטות היחידות הן המסגרת של כל העולם המיושב. */
 const env = import.meta.env, text = v => String(v ?? '').trim();
 
 export const ENV = {
@@ -22,10 +22,11 @@ export const CONFIG = {
   GLYPHS: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
   WEATHER: 'https://api.open-meteo.com/v1/forecast',
 
-  BBOX: [34.2, 29.4, 35.9, 33.4], // מערב, דרום, מזרח, צפון
-  OUTSIDE_COUNTRIES: ['jo', 'lb', 'eg', 'sy', 'sa'],
+  BBOX: [-180, -56, 180, 78], // מערב, דרום, מזרח, צפון
+  // מדינות שנוסעים בהן בצד שמאל
+  LEFT_DRIVING: 'gb ie mt cy je gg im au nz jp in pk bd lk np bt mv th my sg id bn hk mo tl pg za na bw zw zm mz mw tz ke ug sz ls mu sc jm bb tt bs ag dm gd kn lc vc gy sr fj ws to ki sb tv nr fk sh bm ky vg vi ai ms tc'.split(' '),
 
-  RADII: [1500, 3500, 7000],
+  RADII: [1500, 3500, 7000], DENSE_RADIUS: 900, // במרכזי ערים צפופים השרת חותך את רשימת הכבישים, ולכן טוענים גם אזור קטן ומלא
   MIN_PICKUPS: 4, MIN_DROPS: 6, TIER1_ENOUGH: 6, TAGGED_ENOUGH: 10,
   STREAM_AT: 0.65,
   DETAIL_RADIUS: 800, DETAIL_STREAM_AT: 0.5,
