@@ -4,8 +4,7 @@ import { W, nearestRoad, townAt, streamWorld, heStreet } from '../geo/osmService
 import { osrmNearest } from '../geo/routingService.js';
 import { businesses, refreshGoogle } from '../geo/dataProvider.js';
 import { map, updateCamera, resizeMap } from '../map/mapController.js';
-import { drawOverlay, fresh, refreshPins, resizeOverlay } from '../map/overlayRenderer.js';
-import { tickRider } from '../map/rider.js';
+import { drawOverlay, fresh, tickWake, refreshPins, resizeOverlay } from '../map/overlayRenderer.js';
 import { updateTraffic, refreshTraffic, refreshJams, jams } from '../map/traffic.js';
 import { rebuildCollision } from './collision.js';
 import { clamp, dist, toast } from '../util.js';
@@ -39,7 +38,7 @@ function gameplay(dt) {
 export function step(dt) {
   const riding = G.mode === 'ride' && !ui.paused();
   if (riding) {
-    G.t += dt; G.near = nearestRoad(G.pos); physics(dt); gameplay(dt); updateTraffic(dt, G.pos); tickRider(dt);
+    G.t += dt; G.near = nearestRoad(G.pos); physics(dt); gameplay(dt); updateTraffic(dt, G.pos); tickWake(dt);
     if (G.t - tick.slow > 0.8) { tick.slow = G.t; slowTick(); } if (tick.pins && dist(tick.pins, G.pos) > 500) { tick.pins = [...G.pos]; refreshPins(businesses()); }
   }
   sfx.ambient(riding, G.vehicle === 'moped', clamp(Math.abs(G.speed) / 30, 0, 1), raining());

@@ -9,7 +9,6 @@ import { osrmNearest } from './geo/routingService.js';
 import { initProvider, refreshGoogle } from './geo/dataProvider.js';
 import { createMap, view, flyTo, setFollow, camera, fitPoints } from './map/mapController.js';
 import { initOverlay, drawOverlay, hitPin, refreshPins, pins } from './map/overlayRenderer.js';
-import { resetRider } from './map/rider.js';
 import { resetTraffic, cars, refreshTraffic } from './map/traffic.js';
 import { rebuildCollision, resetCollision, inBuilding } from './game/collision.js';
 import { G, veh } from './game/state.js';
@@ -46,7 +45,7 @@ export async function startAt(p, label) {
     let r = nearestRoad(p, x => DRIVABLE.has(x.cls) && !['motorway', 'trunk'].includes(x.cls)); if (r && r.d < 400) { G.pos = r.at; G.heading = bearingTo(r.a, r.b); }
     else { say('מחפש את הכביש הקרוב…'); const n = await osrmNearest(p, 9); if (!alive()) return; if (n.distance > 5000) return fail('אין כביש קרוב לנקודה הזאת. נסו מקום אחר.'); G.pos = n.location; }
     if (!W.pois.size) return fail('לא מצאנו עסקים אמיתיים בסביבה. נסו מקום אחר.');
-    await fly; if (!alive()) return; G.town = townAt(G.pos) || label || ''; resetTicks(); resetStream(); resetRider(); if (!G.onShift) newShift(false); G.mode = 'ride'; G.nextOffer = G.t + 1.5; worldChanged(); setFollow(true); view.zoom = CAMERA.ride; renderSheet(); weather(G.pos);
+    await fly; if (!alive()) return; G.town = townAt(G.pos) || label || ''; resetTicks(); resetStream(); if (!G.onShift) newShift(false); G.mode = 'ride'; G.nextOffer = G.t + 1.5; worldChanged(); setFollow(true); view.zoom = CAMERA.ride; renderSheet(); weather(G.pos);
     loadDetail(G.pos, { alive, signal }).then(ok => { if (ok) { rebuildCollision(G.pos); refreshTraffic([...G.pos]); } }).catch(e => console.warn('detail', e.message)); refreshGoogle(G.pos).then(ok => ok && alive() && worldChanged());
   } catch (e) { if (alive()) { console.warn('start', e.message); fail('לא הצלחנו לטעון את האזור. שרתי OpenStreetMap עמוסים, נסו שוב בעוד רגע.'); } }
 }

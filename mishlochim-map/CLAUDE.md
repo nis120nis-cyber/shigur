@@ -76,7 +76,7 @@ VITE_SATELLITE_MAX_ZOOM=15
 | הלוח התחתון: מראה | `#sheet`, `.turn`, `.steps`, `.pills` ב־`src/ui/styles.css` |
 | הלוח התחתון: תוכן | `src/ui/bottomSheet.js` |
 | מהירות, היגוי וסוללה | `VEHICLES` ב־`src/config.js` |
-| ציור השליח והאנימציה שלו | `src/map/rider.js` |
+| ציור השליח והאנימציה שלו | `drawRider` ב־`src/map/overlayRenderer.js` |
 | זום והטיה | `CAMERA` ב־`src/config.js` |
 | אורך משמרת ומרחק מסירה | `CONFIG` ב־`src/config.js` |
 
