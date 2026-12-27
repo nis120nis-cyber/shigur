@@ -1,0 +1,77 @@
+/* כל הכתובות, המכסות וערכי הכוונון. אין כאן שום עיר, רחוב או עסק:
+   הקואורדינטות היחידות הן המסגרת של ישראל כולה. */
+const env = import.meta.env, text = v => String(v ?? '').trim();
+
+export const ENV = {
+  googleKey: text(env.VITE_GOOGLE_MAPS_API_KEY),
+  googleMapId: text(env.VITE_GOOGLE_MAP_ID),
+  places: text(env.VITE_ENABLE_GOOGLE_PLACES).toLowerCase() === 'true',
+  provider: text(env.VITE_DEFAULT_DATA_PROVIDER) || 'osm',
+  satellite: text(env.VITE_SATELLITE_TILE_URL),
+  satelliteCredit: text(env.VITE_SATELLITE_ATTRIBUTION),
+  satelliteMaxZoom: Number(text(env.VITE_SATELLITE_MAX_ZOOM)) || 0,
+};
+
+export const CONFIG = {
+  OVERPASS_ENDPOINTS: ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter'],
+  OSRM: 'https://router.project-osrm.org',
+  PHOTON: 'https://photon.komoot.io/api/',
+  PHOTON_REVERSE: 'https://photon.komoot.io/reverse',
+  NOMINATIM: 'https://nominatim.openstreetmap.org',
+  OPENFREEMAP: 'https://tiles.openfreemap.org/planet',
+  GLYPHS: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
+  WEATHER: 'https://api.open-meteo.com/v1/forecast',
+
+  BBOX: [34.2, 29.4, 35.9, 33.4], // מערב, דרום, מזרח, צפון
+  OUTSIDE_COUNTRIES: ['jo', 'lb', 'eg', 'sy', 'sa'],
+
+  RADII: [1500, 3500, 7000],
+  MIN_PICKUPS: 4, MIN_DROPS: 6, TIER1_ENOUGH: 6, TAGGED_ENOUGH: 10,
+  STREAM_AT: 0.65,
+  DETAIL_RADIUS: 650, DETAIL_STREAM_AT: 0.5,
+  OVERPASS_GAP: 2000, OVERPASS_TIMEOUT: 30000,
+  OSRM_GAP: 1100, NOMINATIM_GAP: 1200, SUGGEST_DEBOUNCE: 420,
+  CACHE_ZONES: 10, CACHE_BYTES: 3200000, CACHE_DAYS: 7,
+
+  SHIFT_SECONDS: 15 * 60,
+  ARRIVE_RADIUS: 45, BUBBLE_RADIUS: 120,
+};
+
+/* ---------- Google: שדות ותקציב קריאות לכל טעינת דף ---------- */
+export const GOOGLE = {
+  maxPlacesCallsPerSession: 40,
+  maxGeocodeCallsPerSession: 60,
+  memoryTtl: 30 * 60 * 1000, // בזיכרון בלבד. תוכן של Google לא נכתב ל-localStorage
+  // שדות Pro בלבד. הוספת דירוג, שעות פתיחה או טלפון מעבירה את הקריאה למחיר גבוה יותר
+  fields: ['id', 'displayName', 'location', 'formattedAddress', 'addressComponents', 'primaryType', 'types', 'businessStatus'],
+  searchFields: ['id', 'displayName', 'location', 'formattedAddress'],
+  foodTypes: ['restaurant', 'cafe', 'bakery', 'meal_takeaway', 'fast_food_restaurant', 'ice_cream_shop', 'coffee_shop', 'pizza_restaurant'],
+  shopTypes: ['supermarket', 'convenience_store', 'grocery_store'],
+  radius: 700, enough: 24,
+};
+
+/* מהירות במטר לשנייה. range הוא מטרים לסוללה או למכל מלא. */
+export const VEHICLES = {
+  bike: { name: 'אופניים חשמליים', note: 'זריזים ויציבים', icon: 'v-bike', max: 13, acc: 6, turn: 190, range: 9000, jam: 0.86, cool: 1, fuel: false, energy: 'סוללה', color: '#1A73E8' },
+  scooter: { name: 'קורקינט חשמלי', note: 'חד בפניות', icon: 'v-scooter', max: 11.5, acc: 7.5, turn: 240, range: 7000, jam: 0.82, cool: 1.08, fuel: false, energy: 'סוללה', color: '#00A7D6' },
+  moped: { name: 'קטנוע', note: 'מהיר, נתקע בפקקים', icon: 'v-moped', max: 18, acc: 7, turn: 155, range: 15000, jam: 0.5, cool: 0.9, fuel: true, energy: 'דלק', color: '#3B5BDB' },
+};
+
+/* צבעי הציור על המפה */
+export const COLORS = {
+  brand: '#00C2E8', boost: '#00E0C6', drop: '#12B76A', ink: '#17202A',
+  route: '#00C2E8', routeCasing: '#FFFFFF', routeDone: '#98A2AE',
+  jam: ['', '#FF9F1C', '#F0443E'],
+  pin: { food: '#F4692E', cafe: '#A9682B', shop: '#8A4FD8', park: '#2E9E4F', fuel: '#1F6FEB', charge: '#0C9FB8' },
+};
+/* רוחב קו המסלול בפיקסלים */
+export const ROUTE_STYLE = { width: 7.5, casing: 12, chevronGap: 46, chevronSpeed: 34 };
+/* צפיפות התנועה: כמה רכבים לכל היותר, וכמה רחוק מהרוכב */
+export const TRAFFIC = { phone: 26, desktop: 44, radius: 620, minZoom: 15.2 };
+
+/* כבישים בסגנון MapLibre: כבישים אפורים, דרכים מהירות צהובות */
+export const MAP_STYLE = {
+  hybrid: { street: '#8E969E', streetEdge: '#F4F6F8', opacity: 0.72, main: '#B9BEC3', highway: '#FFE79A', highwayEdge: '#C9A227', label: '#FFFFFF', halo: '#1B2229' },
+  clean: { land: '#F1F3F5', green: '#D3EBCF', water: '#A9D8EE', building: '#E1E5E9', street: '#FFFFFF', streetEdge: '#CDD3D9', opacity: 1, main: '#FFFFFF', highway: '#FFE08A', highwayEdge: '#DDB54A', label: '#2B343D', halo: '#FFFFFF' },
+};
+export const CAMERA = { ride: 17.6, fast: 16.7, min: 15, max: 19.2, tilt: 52 };
