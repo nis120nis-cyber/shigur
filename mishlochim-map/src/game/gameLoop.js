@@ -12,6 +12,7 @@ import { G, veh, raining } from './state.js';
 import { physics } from './vehicles.js';
 import { track, nextTurn, R } from './route.js';
 import { hooks, tickOrders, tickEvents } from './orders.js';
+import { tickWalk } from './handoff.js';
 import { sfx } from './audio.js';
 
 export const ui = { tick() {}, paused: () => false };
@@ -38,7 +39,7 @@ function gameplay(dt) {
 export function step(dt) {
   const riding = G.mode === 'ride' && !ui.paused();
   if (riding) {
-    G.t += dt; G.near = nearestRoad(G.pos); physics(dt); gameplay(dt); updateTraffic(dt, G.pos); tickWake(dt);
+    G.t += dt; G.near = nearestRoad(G.pos); if (G.walk) tickWalk(dt); else { physics(dt); gameplay(dt); } updateTraffic(dt, G.pos); tickWake(dt);
     if (G.t - tick.slow > 0.8) { tick.slow = G.t; slowTick(); } if (tick.pins && dist(tick.pins, G.pos) > 500) { tick.pins = [...G.pos]; refreshPins(businesses()); }
   }
   sfx.ambient(riding, G.vehicle === 'moped', clamp(Math.abs(G.speed) / 30, 0, 1), raining());
@@ -46,7 +47,7 @@ export function step(dt) {
 let last = 0;
 function frame(now) {
   requestAnimationFrame(frame); const dt = Math.min(0.05, (now - last) / 1000 || 0.016); last = now; if (!map() || document.hidden) return;
-  step(dt); const moved = updateCamera(dt, G.mode === 'ride' ? G : null);
+  step(dt); const moved = updateCamera(dt, G.mode === 'ride' ? G.walk?.cam || G : null);
   if (!moved && view.chase) map().repaint?.();
   // כשהמפה זזה היא זו שמפעילה את הציור. אם היא לא ציירה בפריים האחרון, מציירים כאן.
   if (!moved || !fresh.drawn) { if (!moved || ++tick.miss > 1) { drawOverlay(); tick.miss = 0; } } else tick.miss = 0; fresh.drawn = false;

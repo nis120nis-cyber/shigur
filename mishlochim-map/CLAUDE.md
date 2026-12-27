@@ -78,6 +78,9 @@ VITE_SATELLITE_MAX_ZOOM=15
 | מהירות, היגוי וסוללה | `VEHICLES` ב־`src/config.js` |
 | הנהג מאחור: דמות תלת־ממדית, מסלול על הכביש, מכוניות ועמוד יעד | `src/map/rider3d.js` (Three.js בתוך שכבה של MapLibre) |
 | מצלמה מאחורי הנהג: מרחק, זווית, מיקום על המסך | `CAMERA.chase` ב־`src/config.js`, `chaseCamera` ב־`src/map/mapController.js` |
+| דמות השליח, כלי הרכב, הלקוח והדלת | `src/map/courier.js` |
+| מחירים ואפקט של שדרוגים, רשימת צבעים | `src/game/upgrades.js` |
+| ההליכה לדלת: קצב, זווית צילום, שלבים | `src/game/handoff.js` (התנועה), `placeWalk` ב־`src/map/rider3d.js` (הציור) |
 | הסמן במבט מלמעלה | `drawRider` ב־`src/map/overlayRenderer.js` |
 | זום והטיה | `CAMERA` ב־`src/config.js` |
 | אורך משמרת ומרחק מסירה | `CONFIG` ב־`src/config.js` |

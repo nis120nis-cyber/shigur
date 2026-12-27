@@ -62,3 +62,13 @@ export function moveRider(from, heading, meters) {
   }
   return { pos: hit || x !== toXY(free)[0] ? toLL([x, y]) : free, hit };
 }
+/* הקיר הראשון בכיוון heading: הנקודה על הקיר והכיוון שאליו הוא פונה. null כשאין קיר בטווח */
+export function wallHit(from, heading, max) {
+  if (!origin) return null; const [x0, y0] = toXY(from), sx = Math.sin(heading * RAD), sy = Math.cos(heading * RAD);
+  for (let m = 0; m <= max; m += 0.2) {
+    const x = x0 + sx * m, y = y0 + sy * m, p = (grid.get(key(x, y)) || []).find(q => inside(q, x, y)); if (!p) continue; if (m < 0.4) return null;
+    const e = nearestEdge(p, x - sx * 0.2, y - sy * 0.2); let nx = x - sx * 0.2 - e.cx, ny = y - sy * 0.2 - e.cy; if (Math.hypot(nx, ny) < 1e-3) { nx = -sx; ny = -sy; }
+    return { pos: toLL([e.cx, e.cy]), normal: (Math.atan2(nx, ny) / RAD + 360) % 360 };
+  }
+  return null;
+}

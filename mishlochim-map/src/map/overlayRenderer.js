@@ -124,7 +124,7 @@ function drawRain() { if (G.event?.kind !== 'rain' || G.mode !== 'ride') return;
 export function drawOverlay() {
   if (!cv || !w) return; time = performance.now() / 1000; fresh.drawn = true; x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, w, h); if (!calibrate()) return;
   x.save(); x.beginPath(); x.rect(0, 0, w, h - 24); x.clip(); // 24 הפיקסלים התחתונים שמורים ללוגו ולקרדיטים של המפה
-  const deep = isDeep(zoom, tilt); if (!deep) { drawJams(); drawRoute(); drawTraffic(); } drawPins(deep); drawStops(deep); if (!deep) drawRider(); drawRain(); x.restore();
+  const deep = isDeep(zoom, tilt); if (!deep) { drawJams(); drawRoute(); drawTraffic(); } if (!G.walk) { drawPins(deep); drawStops(deep); } if (!deep) drawRider(); drawRain(); x.restore();
 }
 /* נקודה לאורך קו, לשימוש בציור ובנהיגה האוטומטית */
 export const alongLine = (coords, cum, s) => { let i = 1; while (i < cum.length - 1 && cum[i] < s) i++; const l = cum[i] - cum[i - 1]; return { at: lerpPt(coords[i - 1], coords[i], l ? clamp((s - cum[i - 1]) / l, 0, 1) : 0), i }; };

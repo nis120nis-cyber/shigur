@@ -1,7 +1,7 @@
 /* הלוח התחתון: מצב המתנה, "בדרך ללקוח" ורווחים */
 import { VEHICLES } from '../config.js';
 import { businesses } from '../geo/dataProvider.js';
-import { G, stats, demand, rating, todayBest } from '../game/state.js';
+import { G, stats, purse, demand, rating, todayBest } from '../game/state.js';
 import { R, nextTurn, remaining } from '../game/route.js';
 import { STEPS, PHASE, FOOD, stop, stopDistance, stopLabel, eta } from '../game/orders.js';
 import { $, esc, fmtDist, fmtTime, money, iso, dist, clamp } from '../util.js';
@@ -46,6 +46,7 @@ function moneyView() {
   const row = (a, b) => `<div><b>${a}</b><small>${b}</small></div>`;
   return `<div class="head"><div><h2>${money(G.money)}</h2><p>במשמרת הזאת, מתוכם ${money(G.tips)} טיפים</p></div>${G.onShift ? '<span class="weather" id="shiftLeft"></span>' : ''}</div>
   <div class="grid">${row(G.count, 'משלוחים')}${row(iso(rating().toFixed(1)), 'דירוג')}${row(money(todayBest()), 'שיא היום')}${row(money(stats.best), 'שיא משמרת')}${row(money(stats.life), 'סך הכול')}${row(iso(`${(G.dist / 1000).toFixed(1)}`), 'ק״מ')}</div>
+  <button type="button" class="main" data-do="shop">${svg('shop')}חנות שדרוגים • ${money(purse())}</button>
   ${G.log.length ? `<ul class="log">${G.log.slice(0, 5).map(l => `<li><span>${esc(l.to)}</span><small>${iso(`★ ${l.star.toFixed(1)}`)}</small><b>${money(l.sum)}</b></li>`).join('')}</ul>` : '<p class="fine">המשלוחים שתמסור יופיעו כאן.</p>'}
   ${G.onShift ? '<button type="button" class="ghost" data-do="endShift">סיום משמרת</button>' : ''}`;
 }
