@@ -33,7 +33,7 @@ function slowTick() {
 function gameplay(dt) {
   if (G.shift > 0) { G.shift = Math.max(0, G.shift - dt); if (!G.shift) { G.offer = null; hooks.offer(); if (!G.active) return hooks.end(); toast('המשמרת נגמרה. סיים את המשלוח האחרון.'); } }
   if (tickEvents()) { refreshJams(true); hooks.render(); } if (G.active && !G.auto) track(G.pos, dt); tickOrders(dt); if (G.mode !== 'ride') return;
-  const t = G.active && nextTurn(); if (t && t.d < 65 && tick.turn !== t.at + R.len) { tick.turn = t.at + R.len; sfx.turn(); } // צליל אחד לכל פנייה
+  const t = G.active && nextTurn(); if (t && t.d < 65 && tick.turn !== t.at + R.len) { tick.turn = t.at + R.len; if (!away.quiet) sfx.turn(); } // צליל אחד לכל פנייה
   G.charging = false; if (G.station && Math.abs(G.speed) < 2 && G.energy < 100 && dist(G.pos, G.station.at) < 40) { G.charging = true; const add = Math.min(100 - G.energy, 13 * dt); G.energy += add; G.money = Math.max(0, G.money - add * 0.08); }
 }
 export function step(dt) {
@@ -44,10 +44,28 @@ export function step(dt) {
   }
   sfx.ambient(riding, G.vehicle === 'moped', clamp(Math.abs(G.speed) / 30, 0, 1), raining());
 }
+/* ---------- נהיגה אוטומטית ברקע ----------
+   דף מוסתר לא מקבל פריימים, ובאייפון הוא קופא לגמרי. לכן סופרים את הזמן שעבר לפי השעון ומשלימים אותו:
+   כל שנייה אם הדפדפן מרשה, ואחרת בחזרה לדף. בדלת הלקוח עוצרים ומחכים, כדי שהזמן לא ייגמר בלי השחקן. */
+export const autoRuns = () => G.mode === 'ride' && !!(G.walk || (G.auto && G.active && G.active.phase !== 'deliver'));
+const away = { debt: 0, seen: 0, timer: 0, from: 0, title: '' };
+function bank() { const now = Date.now(); if (autoRuns()) away.debt += Math.max(0, now - away.seen) / 1000; away.seen = now; }
+function payDebt(ms) {
+  const end = performance.now() + ms; away.quiet = true; G.jam = 0;
+  while (away.debt > 0 && autoRuns() && performance.now() < end) { const dt = Math.min(0.1, away.debt); away.debt -= dt; G.t += dt; if (G.walk) tickWalk(dt); else { physics(dt); gameplay(dt); } }
+  away.quiet = false; if (!autoRuns()) away.debt = 0; if (document.hidden && G.active?.phase === 'deliver') document.title = 'הגעת ליעד! • בדרך ללקוח';
+}
+document.addEventListener('visibilitychange', () => {
+  clearInterval(away.timer);
+  if (document.hidden) { away.seen = Date.now(); away.from = G.dist; away.title ||= document.title; away.timer = setInterval(() => { bank(); payDebt(200); }, 1000); return; }
+  if (!away.seen) return; bank(); away.seen = 0; document.title = away.title; away.back = true;
+});
+function returned() { away.back = false; tick.slow = -9; const km = G.dist - away.from; if (km > 60) { refreshTraffic([...G.pos]); toast(G.active?.phase === 'deliver' ? 'השליח הגיע ומחכה לך ליד היעד' : 'השליח המשיך לנסוע בזמן שלא היית כאן', 'good', 3500); } }
+
 let last = 0;
 function frame(now) {
   requestAnimationFrame(frame); const dt = Math.min(0.05, (now - last) / 1000 || 0.016); last = now; if (!map() || document.hidden) return;
-  step(dt); const moved = updateCamera(dt, G.mode === 'ride' ? G.walk?.cam || G : null);
+  if (away.debt > 0) payDebt(24); else { if (away.back) returned(); step(dt); } const moved = updateCamera(dt, G.mode === 'ride' ? G.walk?.cam || G : null);
   if (!moved && view.chase) map().repaint?.();
   // כשהמפה זזה היא זו שמפעילה את הציור. אם היא לא ציירה בפריים האחרון, מציירים כאן.
   if (!moved || !fresh.drawn) { if (!moved || ++tick.miss > 1) { drawOverlay(); tick.miss = 0; } } else tick.miss = 0; fresh.drawn = false;
