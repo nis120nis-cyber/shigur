@@ -1,5 +1,6 @@
 /* המפה והמצלמה. Google Maps JavaScript API הוא המנוע הראשי, MapLibre הוא החלופה החופשית.
    שני המנועים חושפים את אותו ממשק קטן, ולכן שאר המשחק לא יודע מי מהם פועל. */
+import { G } from '../game/state.js';
 import { CONFIG, ENV, CAMERA } from '../config.js';
 import { loadGoogle, onAuthFailure } from '../geo/googleMapsLoader.js';
 import { store } from '../geo/cache.js';
@@ -7,7 +8,7 @@ import { clamp, damp, angDiff, move, dist, mLng, M_LAT, toast } from '../util.js
 
 let api = null, el = null;
 export const map = () => api;
-export const view = { layer: 'hybrid', follow: false, headingUp: store.get('headingUp', false), tilt: false, held: false, zoom: CAMERA.ride, center: null, camZoom: 7, heading: 0, pitch: 0, fly: null };
+export const view = { layer: 'hybrid', follow: false, headingUp: store.get('headingUp', false), tilt: false, chase: false, chaseZoom: CAMERA.chase.zoom, held: false, zoom: CAMERA.ride, center: null, camZoom: 7, heading: 0, pitch: 0, fly: null };
 /* השטח שמוסתר בכרטיסים, בפיקסלים. ה-HUD מעדכן אותו. */
 export const cover = { top: 0, right: 0 };
 export const mpp = (zoom, lat) => 156543.03392 * Math.cos(lat * Math.PI / 180) / 2 ** zoom;
@@ -49,8 +50,8 @@ export function israelCamera() {
 /* engine: 'google' | 'maplibre'. onDead נקראת כש-Google דוחה את המפתח. */
 export async function createMap(node, engine, { onDraw, onClick, onDead }) {
   el = node; api?.destroy(); api = null; node.replaceChildren(); const start = israelCamera(), lang = store.get('labels', 'he');
-  view.layer = store.get('layer', 'hybrid'); if (engine === 'google') { onAuthFailure(onDead); api = await createGoogle(node, { ...start, layer: view.layer }); }
-  else { const { createMapLibre, hasSatellite } = await import('./maplibreFallback.js'); if (!hasSatellite()) view.layer = 'clean'; api = await createMapLibre(node, { ...start, layer: view.layer, lang }); }
+  view.layer = store.get('layer', 'hybrid'); view.chase = false; if (engine === 'google') { onAuthFailure(onDead); api = await createGoogle(node, { ...start, layer: view.layer }); }
+  else { view.chase = store.get('chase', true); const { createMapLibre, hasSatellite } = await import('./maplibreFallback.js'); if (!hasSatellite()) view.layer = 'clean'; api = await createMapLibre(node, { ...start, layer: view.layer, lang }); }
   Object.assign(view, { follow: false, tilt: false, center: start.center, camZoom: start.zoom, heading: 0, pitch: 0, fly: null }); api.onDraw(onDraw); api.onClick((p, px) => { if (!gesture.moved) onClick(p, px); }); api.setCamera(start); watchGestures(node); return api;
 }
 
@@ -65,7 +66,7 @@ function watchGestures(node) {
   addEventListener('pointerup', end, true); addEventListener('pointercancel', end, true); addEventListener('blur', () => { gesture.ids.clear(); view.held = false; });
   node.addEventListener('wheel', e => { if (!view.follow) return; e.preventDefault(); e.stopPropagation(); zoomBy(-Math.sign(e.deltaY) * Math.min(0.35, Math.abs(e.deltaY) * 0.0025)); }, { capture: true, passive: false });
 }
-export function zoomBy(d) { if (view.follow) view.zoom = clamp(view.zoom + d, CAMERA.min, CAMERA.max); else { const c = api.getCamera(); flyTo(c.center, { zoom: clamp(c.zoom + d, 5, CAMERA.max), ms: 220 }); } }
+export function zoomBy(d) { if (view.follow && view.chase) view.chaseZoom = clamp(view.chaseZoom + d, 18.6, 22); else if (view.follow) view.zoom = clamp(view.zoom + d, CAMERA.min, CAMERA.max); else { const c = api.getCamera(); flyTo(c.center, { zoom: clamp(c.zoom + d, 5, CAMERA.max), ms: 220 }); } }
 
 /* ---------- תנועת מצלמה ---------- */
 const ease = t => t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2;
@@ -78,6 +79,16 @@ export function fitPoints(pts, pad = { top: 130, side: 56, bottom: 60 }) {
   const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), lat = (y0 + y1) / 2, w = Math.max(120, el.clientWidth - cover.right - pad.side * 2), h = Math.max(120, el.clientHeight - pad.top - pad.bottom);
   const zoom = clamp(fitZoom((x1 - x0) * mLng(lat), (y1 - y0) * M_LAT, lat, w, h), 9, 17.6); return flyTo(move(move([(x0 + x1) / 2, lat], 0, (pad.top - pad.bottom) / 2 * mpp(zoom, lat)), 90, cover.right / 2 * mpp(zoom, lat)), { zoom });
 }
+/* מאחורי הנהג: המצלמה מסתובבת איתו, מתרחקת מעט במהירות, ומחזיקה אותו בחלק התחתון של השטח הפנוי */
+function chaseCamera(dt, rider) {
+  const C = CAMERA.chase, h = el.clientHeight, lat = rider.pos[1], pace = clamp(Math.abs(rider.speed) / 34, 0, 1.2); if (view.fov !== C.fov) { view.fov = C.fov; api.setFov(C.fov); }
+  view.camZoom = damp(view.camZoom, view.chaseZoom + Math.log2(clamp(h / 620, 0.6, 1.4)) - pace * C.fast - (rider.boost > 0 ? C.boost : 0), 3, dt); view.pitch = damp(view.pitch, C.pitch + pace * 3, 3.5, dt); view.heading = (view.heading + angDiff(view.heading, rider.heading) * (1 - Math.exp(-4.2 * dt)) + 360) % 360;
+  view.lift = damp(view.lift ?? 0, cover.top + Math.max(80, h - cover.top - 20) * C.at - h / 2, 5, dt); const D = h / 2 / Math.tan(C.fov * Math.PI / 360), a = view.pitch * Math.PI / 180, m = mpp(view.camZoom, lat), px = view.lift * D / (D * Math.cos(a) + view.lift * Math.sin(a)); // מיקום על המסך ← מרחק על הקרקע
+  view.center = move(move(rider.pos, view.heading, px * m), view.heading + 90, cover.right / 2 * m * (1 - px * Math.sin(a) / D)); api.setCamera({ center: view.center, zoom: view.camZoom, heading: view.heading, tilt: view.pitch }); return true;
+}
+/* האם מציירים עכשיו תלת־ממד: לא בהצצה למסלול ולא כשהמפה התרחקה */
+export const isDeep = (zoom, pitch) => view.chase && G.mode === 'ride' && pitch > 25 && zoom > 17.4;
+export function setChase(on) { if (!api?.chase) return false; view.chase = on; view.tilt = view.headingUp = false; store.set('chase', on); api.chase(on); setFollow(false); setFollow(true); if (!on) view.zoom = CAMERA.ride; return true; }
 /* מחזיר true אם המצלמה זזה, ואז הציור על המפה ממתין לפריים שלה */
 export function updateCamera(dt, rider) {
   if (!api || view.held) return false; const f = view.fly;
@@ -86,6 +97,7 @@ export function updateCamera(dt, rider) {
     api.setCamera({ center: c, zoom: z, heading: (f.from.heading + angDiff(f.from.heading, f.to.heading) * k + 360) % 360, tilt: f.from.tilt + (f.to.tilt - f.from.tilt) * k }); if (f.t >= 1) { view.fly = null; f.done(); } return true;
   }
   if (!view.follow || !rider) return false;
+  if (view.chase) return chaseCamera(dt, rider);
   const can = api.canTilt(), up = can && (view.headingUp || view.tilt), pace = clamp(Math.abs(rider.speed) / 34, 0, 1), before = [view.center[0], view.center[1], view.camZoom, view.heading, view.pitch];
   view.camZoom = damp(view.camZoom, view.zoom - (CAMERA.ride - CAMERA.fast) * pace, 1.5, dt); view.heading = (view.heading + angDiff(view.heading, up ? rider.heading : 0) * (1 - Math.exp(-2.6 * dt)) + 360) % 360; view.pitch = damp(view.pitch, can && view.tilt ? CAMERA.tilt : 0, 3, dt);
   // מקום הרוכב על המסך: מרכז השטח הפנוי, ובמבט ניווט נמוך יותר כדי לראות קדימה
@@ -95,10 +107,11 @@ export function updateCamera(dt, rider) {
   if (still) return false; api.setCamera({ center: view.center, zoom: view.camZoom, heading: view.heading, tilt: view.pitch }); return true;
 }
 export function setLayer(name) { // hybrid | clean | tilt
+  if (api.chase && (name === 'tilt' || name === 'clean' && !api.hasHybrid)) return setChase(name === 'tilt');
   if (name === 'tilt') { if (!api.canTilt()) { toast('ההטיה לא נתמכת במפה הזאת. ב־Google צריך Map ID וקטורי.', '', 4200); return false; } view.tilt = !view.tilt; setFollow(true); return true; }
   if (name === 'hybrid' && !api.hasHybrid) { toast('אין מקור לצילום לוויין. מגדירים אותו ב־.env.local', '', 4200); return false; }
   view.tilt = false; view.layer = name; store.set('layer', name); api.setLayer(name); return true;
 }
-export function toggleHeadingUp() { if (!api.canTilt()) { toast('סיבוב המפה צריך Map ID וקטורי. הצפון נשאר למעלה.', '', 3800); return; } view.headingUp = !view.headingUp; if (!view.headingUp) view.tilt = false; store.set('headingUp', view.headingUp); toast(view.headingUp ? 'המפה מסתובבת עם הנסיעה' : 'הצפון למעלה', '', 1500); }
+export function toggleHeadingUp() { if (api.chase) { setChase(!view.chase); toast(view.chase ? 'מאחורי הנהג' : 'מבט מלמעלה', '', 1300); return; } if (!api.canTilt()) { toast('סיבוב המפה צריך Map ID וקטורי. הצפון נשאר למעלה.', '', 3800); return; } view.headingUp = !view.headingUp; if (!view.headingUp) view.tilt = false; store.set('headingUp', view.headingUp); toast(view.headingUp ? 'המפה מסתובבת עם הנסיעה' : 'הצפון למעלה', '', 1500); }
 export const camera = () => api.getCamera();
 export const resizeMap = () => api?.resize();

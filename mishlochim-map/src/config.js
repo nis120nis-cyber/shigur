@@ -74,4 +74,6 @@ export const MAP_STYLE = {
   hybrid: { street: '#8E969E', streetEdge: '#F4F6F8', opacity: 0.72, main: '#B9BEC3', highway: '#FFE79A', highwayEdge: '#C9A227', label: '#FFFFFF', halo: '#1B2229' },
   clean: { land: '#F1F3F5', green: '#D3EBCF', water: '#A9D8EE', building: '#E1E5E9', street: '#FFFFFF', streetEdge: '#CDD3D9', opacity: 1, main: '#FFFFFF', highway: '#FFE08A', highwayEdge: '#DDB54A', label: '#2B343D', halo: '#FFFFFF' },
 };
-export const CAMERA = { ride: 17.6, fast: 17.2, min: 15, max: 19.2, tilt: 52 };
+export const CAMERA = { ride: 17.6, fast: 17.2, min: 15, max: 19.2, tilt: 52,
+  // מבט מאחורי הנהג. fast הוא כמה מתרחקים במהירות מלאה
+  chase: { zoom: 21.5, pitch: 69, fov: 50, fast: 0.6, boost: 0.35, at: 0.62 } };

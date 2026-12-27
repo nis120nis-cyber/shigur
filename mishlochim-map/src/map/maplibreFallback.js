@@ -3,6 +3,8 @@ import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import { CONFIG, ENV, MAP_STYLE } from '../config.js';
+import { createRiderLayer } from './rider3d.js';
+import { view } from './mapController.js';
 import { isEox, satelliteCredit } from './credits.js';
 
 maplibregl.setWorkerUrl(workerUrl);
@@ -11,6 +13,7 @@ export const hasSatellite = () => !!ENV.satellite;
 const widths = (a, b, c) => ['interpolate', ['exponential', 1.6], ['zoom'], 10, a, 15, b, 19, c];
 const cls = (...c) => ['match', ['get', 'class'], c, true, false];
 const LINE = ['match', ['geometry-type'], ['LineString', 'MultiLineString'], true, false];
+const H = ['to-number', ['coalesce', ['get', 'render_height'], 8], 8];
 function buildStyle(layer, lang) {
   const sat = layer !== 'clean' && hasSatellite(), S = MAP_STYLE[sat ? 'hybrid' : 'clean'], round = { 'line-cap': 'round', 'line-join': 'round' };
   const label = lang === 'en' ? ['coalesce', ['get', 'name:en'], ['get', 'name:latin'], ['get', 'name']] : ['coalesce', ['get', 'name:he'], ['get', 'name']];
@@ -31,10 +34,13 @@ function buildStyle(layer, lang) {
       osm: { type: 'vector', url: CONFIG.OPENFREEMAP },
       ...(sat ? { sat: { type: 'raster', tiles: [ENV.satellite], tileSize: 256, maxzoom: ENV.satelliteMaxZoom || (isEox() ? 15 : 19), attribution: satelliteCredit() } } : {}),
     },
+    light: { anchor: 'viewport', color: '#FFFFFF', intensity: 0.2, position: [1.3, 215, 32] },
+    sky: { 'sky-color': '#6FB9E8', 'horizon-color': '#DCEFF8', 'fog-color': '#DCEFF8', 'sky-horizon-blend': 0.7, 'horizon-fog-blend': 0.6, 'fog-ground-blend': 0.75, 'atmosphere-blend': 0 },
     layers: [
       { id: 'bg', type: 'background', paint: { 'background-color': sat ? '#3B463C' : S.land } }, ...base,
       { id: 'path', type: 'line', source: 'osm', 'source-layer': 'transportation', minzoom: 15, filter: ['all', LINE, cls('path', 'pedestrian', 'service', 'track')], layout: round, paint: { 'line-color': S.street, 'line-width': widths(0.2, 1, 9), 'line-opacity': S.opacity * 0.7 } },
       minor[0], mid[0], high[0], minor[1], mid[1], high[1],
+      { id: 'buildings', type: 'fill-extrusion', source: 'osm', 'source-layer': 'building', minzoom: 14, layout: { visibility: view.chase ? 'visible' : 'none' }, paint: { 'fill-extrusion-color': ['interpolate', ['linear'], H, 3, '#FBF6EE', 18, '#EDE6DA', 60, '#DCE5EC'], 'fill-extrusion-height': ['max', H, 3], 'fill-extrusion-base': ['to-number', ['coalesce', ['get', 'render_min_height'], 0], 0], 'fill-extrusion-opacity': 0.95, 'fill-extrusion-vertical-gradient': true } }, // גבהים אמיתיים מהמפה
       name('street-name', cls('minor', 'service'), ['interpolate', ['linear'], ['zoom'], 14, 11, 18, 15], 14), name('main-name', cls('motorway', 'trunk', 'primary', 'secondary', 'tertiary'), ['interpolate', ['linear'], ['zoom'], 12, 11.5, 18, 17], 12),
       place('hood', cls('suburb', 'neighbourhood', 'quarter', 'hamlet'), 13, 12.5, 15.5), place('town', cls('town', 'village'), ['interpolate', ['linear'], ['zoom'], 8, 11, 13, 16], 8, 15), place('city', cls('city'), ['interpolate', ['linear'], ['zoom'], 5, 11, 12, 20], 5, 14),
     ],
@@ -43,12 +49,13 @@ function buildStyle(layer, lang) {
 
 export async function createMapLibre(el, { center, zoom, layer, lang }) {
   const now = { layer, lang };
-  const map = new maplibregl.Map({ container: el, style: buildStyle(layer, lang), center, zoom: zoom - 1, attributionControl: false, maxPitch: 62, maxZoom: 19.5, minZoom: 4, fadeDuration: 120, dragRotate: true, keyboard: false });
+  const map = new maplibregl.Map({ container: el, style: buildStyle(layer, lang), center, zoom: zoom - 1, attributionControl: false, maxPitch: 75, maxZoom: 21.5, canvasContextAttributes: { antialias: true }, minZoom: 4, fadeDuration: 120, dragRotate: true, keyboard: false });
   map.on('error', e => console.warn('map', e.error?.message || e));
   const restyle = () => map.setStyle(buildStyle(now.layer, now.lang), { diff: false });
   await new Promise((ok, no) => { const t = setTimeout(() => (map.isStyleLoaded() ? ok() : no(new Error('map timeout'))), 20000); map.once('load', () => { clearTimeout(t); ok(); }); });
+  const rider = () => { if (!map.getLayer('rider-3d')) map.addLayer(createRiderLayer(maplibregl, map)); }; rider(); map.on('style.load', rider);
   return {
-    kind: 'maplibre', canTilt: () => true, hasHybrid: hasSatellite(),
+    kind: 'maplibre', chase: on => map.getLayer('buildings') && map.setLayoutProperty('buildings', 'visibility', on ? 'visible' : 'none'), repaint: () => map.triggerRepaint(), setFov: f => map.setVerticalFieldOfView(f), canTilt: () => true, hasHybrid: hasSatellite(),
     setCamera: c => map.jumpTo({ center: c.center, zoom: c.zoom - 1, bearing: c.heading, pitch: c.tilt }),
     getCamera: () => { const c = map.getCenter(); return { center: [c.lng, c.lat], zoom: map.getZoom() + 1, heading: (map.getBearing() + 360) % 360, tilt: map.getPitch() }; },
     project: p => { const q = map.project(p); return [q.x, q.y]; },
