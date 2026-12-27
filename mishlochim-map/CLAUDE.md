@@ -56,6 +56,10 @@ VITE_SATELLITE_MAX_ZOOM=15
 
 הדוגמה היא Sentinel-2 cloudless של EOX: חינם לשימוש לא מסחרי, ברזולוציה של 10 מטר לפיקסל. ברמת הרחוב היא מטושטשת. לתמונה חדה צריך ספק מסחרי; ממלאים את הכתובת ואת הקרדיט שהוא דורש. הטיה וסיבוב עובדים כאן תמיד.
 
+## העלאה ל־Cloudflare
+
+`wrangler.jsonc` בונה ומעלה את `dist`. ב־Cloudflare מחברים את המאגר כ־Worker חדש בשם `mishlochim-map`, עם Root directory (Path) `mishlochim-map` ו־Deploy command `npx wrangler deploy`. את משתני `VITE_*` מגדירים תחת Settings ← Build ← Variables and secrets, כי הם נקראים בזמן הבנייה. אחרי שינוי שלהם צריך בנייה חדשה.
+
 ## איפה מכווננים
 
 | מה | איפה |

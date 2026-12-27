@@ -1,0 +1,8 @@
+{
+  // בדרך ללקוח: אתר סטטי. wrangler בונה אותו לבד לפני ההעלאה.
+  "name": "mishlochim-map",
+  "compatibility_date": "2026-10-01",
+  "workers_dev": true,
+  "build": { "command": "npm run build" },
+  "assets": { "directory": "./dist" }
+}
