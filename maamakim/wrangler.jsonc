@@ -1,6 +1,6 @@
 {
   // Serves the party game השתול from public/. The API and database belong to the previous game, מעמקים (sea-game/).
-  "name": "maamakim",
+  "name": "shatul",
   "main": "src/index.js",
   "compatibility_date": "2026-10-01",
   "workers_dev": true,
