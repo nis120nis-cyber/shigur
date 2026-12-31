@@ -1,3 +1,5 @@
+import { openRoom, enterRoom } from './rooms.js';
+export { Room } from './rooms.js';
 // API לקבוצות. בלי חשבונות: כל מכשיר מחזיק מזהה סודי אקראי, ובשרת נשמר רק גיבוב שלו.
 const START = Date.UTC(2026, 11, 17), POINTS = new Set([0, 10, 15, 20, 30, 60, 85, 100]);
 const MAX_MEMBERS = 60, MAX_GROUPS = 10;
@@ -94,6 +96,8 @@ const routes = {
 export default {
   async fetch(req, env) {
     const url = new URL(req.url), name = url.pathname.slice(5);
+    if (url.pathname === '/ws/new') return openRoom(req, env, url);
+    if (url.pathname.startsWith('/ws/')) return enterRoom(req, env, url);
     if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(req);
     try {
       if (!Object.hasOwn(routes, name)) throw new Bad('לא נמצא', 404);

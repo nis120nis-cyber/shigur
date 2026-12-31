@@ -4,7 +4,10 @@
   "main": "src/index.js",
   "compatibility_date": "2026-10-01",
   "workers_dev": true,
-  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
+  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/api/*", "/ws/*"] },
+  // one live object per game room: players, roles, turns and votes
+  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }],
   // groups and scores (SQLite) — created automatically on first deploy
   "d1_databases": [{ "binding": "DB" }],
   // per visitor address: up to 60 API calls a minute, and 10 tries at a group code

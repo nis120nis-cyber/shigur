@@ -3,10 +3,9 @@
 <head>
 <meta charset="utf-8">
 <title>השתול</title>
-<meta name="claude:search" content="Hebrew party word game for 3 to 15 players on one phone. Everyone sees the same secret word except the planted impostor, who has to bluff. Pass the phone, give one-word clues, vote and keep score. Bright pink and deep green look with potted plant characters and a fork pretending to be a plant. Also known as an imposter, spy or undercover word game.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#ff9dbd">
-<meta name="description" content="משחק מסיבה על טלפון אחד: כולם יודעים מה המילה, חוץ מאחד. 3 עד 15 שחקנים.">
+<meta name="description" content="משחק מסיבה: כולם יודעים מה המילה, חוץ מאחד. כל אחד מהטלפון שלו, 3 עד 15 שחקנים.">
 <meta property="og:title" content="השתול · משחק מסיבה">
 <meta property="og:description" content="כולם יודעים מה המילה. חוץ מאחד.">
 <meta property="og:image" content="https://shatul.nis120nis.workers.dev/share.jpg">
@@ -41,6 +40,7 @@ button{cursor:pointer;border:0;background:none;padding:0;touch-action:manipulati
 .link{min-height:48px;padding:8px 16px;font-weight:500;text-decoration:underline;text-underline-offset:5px}
 .bar{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:48px}
 svg{display:block}
+[hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -58,11 +58,13 @@ svg{display:block}
 #home .shelf{background:var(--night);color:#fff;padding:26px 20px 22px}
 #home .shelf>div{max-width:420px;margin:auto}
 #home .go{background:var(--sun);color:var(--night)}
+#home .go+.go{margin-top:10px}#home .go.alt{background:none;border:3px solid var(--sun);color:var(--sun)}
+#home .links{display:flex;justify-content:center;flex-wrap:wrap;margin-top:6px}
 #home :focus-visible{outline-color:#fff}
 </style>
 <div class="top"><h1>השתול</h1><p>כולם יודעים מה המילה. חוץ מאחד.</p></div>
 <div id="scene" aria-hidden="true"></div>
-<div class="shelf"><div><button class="go" data-go="setup">יאללה, משחקים</button><button class="link" id="howBtn">איך משחקים?</button></div></div>
+<div class="shelf"><div><button class="go" id="backRoom" hidden></button><button class="go" id="newRoom">לפתוח חדר</button><button class="go alt" id="joinRoom">להצטרף עם קוד</button><div class="links"><button class="link" id="onePhone">טלפון אחד לכולם</button><button class="link" id="howBtn">איך משחקים?</button></div></div></div>
 </section>
 
 <section class="view" id="setup">
@@ -104,9 +106,9 @@ svg{display:block}
 @media(min-width:820px){#setup .cols{grid-template-columns:5fr 6fr;grid-template-rows:auto 1fr;gap:34px 48px}.catBox{grid-column:2;grid-row:1/3}#cats{grid-template-columns:repeat(4,minmax(0,1fr))}}
 </style>
 <div class="wrap">
-<div class="bar"><h2>מי משחק?</h2><button class="link" data-go="home">חזרה</button></div>
+<div class="bar"><h2 id="setT">מי משחק?</h2><button class="link" id="setBack">חזרה</button></div>
 <div class="cols">
-<div>
+<div id="who">
 <h3>שחקנים<span class="count" id="pcount"></span></h3>
 <div id="plist"></div>
 <button class="add" id="addP">להוסיף שחקן</button>
@@ -126,29 +128,91 @@ svg{display:block}
 <div class="foot"><p id="warn" role="status"></p><button class="go" id="start">לחלק תפקידים</button></div>
 </section>
 
+<section class="view" id="join">
+<style>
+#join form{display:grid;gap:18px;margin-top:22px}
+#join label{font-weight:700;display:grid;gap:6px}
+#join input,#rGuess input{width:100%;height:60px;border:2px solid var(--ink);border-radius:20px;background:var(--paper);color:var(--night);padding-inline:16px;font-size:20px;font-weight:500}
+#jCode{font:700 52px/1 Karantina,Rubik,sans-serif!important;letter-spacing:.18em;text-align:center;direction:ltr;height:76px!important}
+#jErr{min-height:26px;font-weight:700}
+</style>
+<div class="wrap">
+<div class="bar"><h2 id="jT"></h2><button class="link" id="jBack">חזרה</button></div>
+<form id="jForm" novalidate>
+<label id="jCodeBox">קוד החדר<input id="jCode" inputmode="numeric" autocomplete="off" maxlength="7" placeholder="00000"></label>
+<label>איך קוראים לך?<input id="jName" maxlength="18" autocomplete="nickname" enterkeyhint="go"></label>
+<button class="go" id="jGo"></button>
+<p id="jErr" role="alert"></p>
+</form>
+</div>
+</section>
+
+<section class="view" id="room">
+<style>
+#rCode{font-weight:700}
+#rOff{position:fixed;inset-inline:16px;top:12px;z-index:5;max-width:420px;margin:auto;background:var(--sun);color:var(--night);border-radius:18px;padding:12px 18px;text-align:center;font-weight:700}
+#rNote:empty{display:none}#rNote{background:var(--sun);color:var(--night);border-radius:16px;padding:10px 16px;font-weight:500}
+#rBody{display:flex;flex-direction:column;gap:12px}
+.mid{text-align:center;font-weight:500}.huge{font-size:76px}.center{text-align:center;padding:24px 0 8px}
+.invite{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:16px;align-items:center;background:var(--paper);border-radius:28px;padding:16px;text-align:center}
+.qr svg{width:100%;height:auto}.invite p{font-weight:500}.invite .big{font-size:76px;letter-spacing:.05em;margin:2px 0 12px}
+.pill.dark{background:var(--night);color:#fff}
+.night .pill{color:var(--night)}
+.folk{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
+.folk li{position:relative;width:78px;padding:8px 3px;border-radius:18px;text-align:center;font-size:15px;font-weight:500;line-height:1.2;overflow-wrap:anywhere}
+.folk svg{height:62px;margin:0 auto 4px}.folk small{display:block;font-size:13px;font-weight:700}
+.folk .now{background:var(--paper);font-weight:700}.folk .was svg,.folk .off svg{opacity:.4}
+.folk .xl{width:128px;font-size:19px;font-weight:700}.folk .xl svg{height:150px}
+.lob{justify-content:flex-start}.lob li{width:calc((100% - 18px)/4)}
+.kick{position:absolute;top:-6px;inset-inline-end:-4px;width:44px;height:44px;display:grid;place-items:center}
+.kick svg,.folk .kick svg{width:22px;height:22px;margin:0;opacity:1;background:var(--paper);border-radius:50%;padding:5px}
+.now2{text-align:center}.now2>svg{height:112px;margin:auto}.now2 p{font-size:19px;font-weight:500}.now2 h2{font-size:64px;overflow-wrap:anywhere}
+.now2.mine{background:var(--sun);border-radius:28px;padding:14px}
+.rclock{font-size:92px;direction:ltr;margin:8px 0 14px;line-height:.8}.rclock.end{color:var(--red)}
+.vgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:10px}
+.sus:disabled{cursor:default}
+.wbox{background:var(--sun);color:var(--night);border-radius:28px;padding:16px 20px 20px;text-align:center;font-weight:500}.wbox .big{font-size:68px;overflow-wrap:anywhere}
+.board small{display:block;font-size:14px;font-weight:400}
+.hold.small{flex:none;min-height:0;height:92px;border-radius:24px}
+.hold.small .cover{background:var(--night);color:#fff;flex-direction:row}.hold.small .cover b{font-size:17px}
+.hold.small .secret{gap:4px;padding:6px}.hold.small .secret .big{font-size:40px}.hold.small .secret span{font-size:14px;line-height:1.1}.hold.small .secret strong{font-size:14px;padding:2px 12px}
+#rGuess{display:grid;gap:10px}
+#rFoot{display:grid;gap:12px;padding-top:6px}.two{flex-wrap:nowrap!important}
+</style>
+<div id="rOff" role="status" hidden>החיבור נותק. מתחברים מחדש…</div>
+<div class="wrap">
+<div class="bar"><span id="rCode"></span><button class="link" id="rLeave">יציאה</button></div>
+<p id="rNote" role="status"></p>
+<div id="rBody"></div>
+<button id="rCard" class="hold" hidden><div class="secret" aria-live="assertive"></div><div class="cover" id="rCover"></div></button>
+<form id="rGuess" hidden><input id="rG" maxlength="40" autocomplete="off" aria-label="הניחוש שלך" placeholder="הניחוש שלך" enterkeyhint="send"><button class="go">זה הניחוש שלי</button></form>
+<div id="rFoot" class="end"></div>
+</div>
+</section>
+
 <section class="view" id="deal">
 <style>
-#deal .wrap,#play .wrap,#vote .wrap,#result .wrap{flex:1;display:flex;flex-direction:column;gap:16px}
+#deal .wrap,#play .wrap,#vote .wrap,#result .wrap,#room .wrap{flex:1;display:flex;flex-direction:column;gap:16px}
 #deal h2{text-align:center;font-size:56px;overflow-wrap:anywhere}
 #deal .sub{text-align:center;min-height:26px}
-#card{position:relative;flex:1;min-height:320px;max-height:520px;width:100%;border-radius:32px;overflow:hidden;background:var(--paper);color:var(--night);touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-#card:focus-visible{outline-color:#fff}
-#secret{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center}
-#secret .big{font-size:clamp(76px,25vw,128px);line-height:.85;overflow-wrap:anywhere}
-#secret .big.m{font-size:clamp(60px,18vw,96px)}#secret .big.l{font-size:clamp(48px,14vw,76px)}
-#secret span{font-size:18px;font-weight:500}
-#secret strong{font-size:23px;line-height:1.25;background:var(--sun);border-radius:20px;padding:10px 20px}
-#cover{position:absolute;inset:0;background:var(--pink);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:20px;transition:transform .18s ease-out}
-#cover svg{height:56%;width:auto}
-#cover b{font-size:20px;font-weight:700;text-align:center;line-height:1.3}
-#card.open #cover{transform:translateY(-101%)}
+.hold{position:relative;flex:1;min-height:320px;max-height:520px;width:100%;border-radius:32px;overflow:hidden;background:var(--paper);color:var(--night);touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.hold:focus-visible{outline-color:#fff}
+.secret{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center}
+.secret .big{font-size:clamp(76px,25vw,128px);line-height:.85;overflow-wrap:anywhere}
+.secret .big.m{font-size:clamp(60px,18vw,96px)}.secret .big.l{font-size:clamp(48px,14vw,76px)}
+.secret span{font-size:18px;font-weight:500}
+.secret strong{font-size:23px;line-height:1.25;background:var(--sun);border-radius:20px;padding:10px 20px}
+.cover{position:absolute;inset:0;background:var(--pink);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:20px;transition:transform .18s ease-out}
+.cover svg{height:56%;width:auto}
+.cover b{font-size:20px;font-weight:700;text-align:center;line-height:1.3}
+.hold.open .cover{transform:translateY(-101%)}
 .dots{display:flex;gap:6px;flex:1;max-width:240px}
 .dots i{flex:1;height:8px;border-radius:4px;background:#ffffff38}.dots i.d{background:var(--sun)}
 </style>
 <div class="wrap">
 <div class="bar"><div class="dots" id="dots" aria-hidden="true"></div><button class="link quit">יציאה</button></div>
 <div><h2 id="dName"></h2><p class="sub" id="dSub"></p></div>
-<button id="card"><div id="secret" aria-live="assertive"></div><div id="cover"></div></button>
+<button id="card" class="hold"><div class="secret" aria-live="assertive"></div><div class="cover" id="cover"></div></button>
 <button class="go" id="next" disabled>ראיתי, הלאה</button>
 </div>
 </section>
@@ -208,12 +272,12 @@ div.end{margin-top:auto}
 @keyframes pop{from{transform:translateY(60px) scale(.6)}}
 #rWord{background:var(--sun);color:var(--night);border-radius:28px;padding:18px 20px 22px}
 #rWord .big{font-size:72px;overflow-wrap:anywhere}
-#board{list-style:none;margin:0;padding:0;text-align:start}
-#board li{display:flex;align-items:center;gap:10px;padding:4px 0;border-bottom:2px solid #0c3b2c2b;font-weight:500}
-#board svg{height:46px;width:36px;flex:none}
-#board span{flex:1;overflow-wrap:anywhere}
-#board em{font-style:normal;font-weight:700}
-#board b{font:700 36px/1 Karantina,Rubik,sans-serif;min-width:34px;text-align:center}
+#board,.board{list-style:none;margin:0;padding:0;text-align:start}
+#board li,.board li{display:flex;align-items:center;gap:10px;padding:4px 0;border-bottom:2px solid #0c3b2c2b;font-weight:500}
+#board svg,.board svg{height:46px;width:36px;flex:none}
+#board span,.board span{flex:1;overflow-wrap:anywhere}
+#board em,.board em{font-style:normal;font-weight:700}
+#board b,.board b{font:700 36px/1 Karantina,Rubik,sans-serif;min-width:34px;text-align:center}
 </style>
 <div class="wrap">
 <div class="bar"><span></span><button class="link quit">סיום</button></div>
@@ -235,7 +299,8 @@ dialog .go,.night dialog .go{background:var(--night);color:var(--sun);margin-top
 #ask .link{display:block;margin:6px auto 0}
 </style>
 <dialog id="how"><h2>איך משחקים?</h2>
-<ol><li>מעבירים את הטלפון מיד ליד. כל אחד מציץ לבד, וכולם מקבלים אותה מילה סודית. רק השתול לא יודע מהי.</li>
+<ol><li>אחד פותח חדר ושולח את הקוד, וכל אחד מצטרף מהטלפון שלו. אפשר גם לשחק מטלפון אחד ולהעביר אותו.</li>
+<li>כולם מקבלים אותה מילה סודית. רק השתול לא יודע מהי.</li>
 <li>לכל שחקן יש דקה לומר בקול מילה אחת שקשורה למילה הסודית. בסוף עוברים לשחקן הבא. ברור מדי? עזרתם לשתול. מעורפל מדי? יחשדו בכם.</li>
 <li>השתול מקשיב, מאלתר ומנסה להישמע כמו כולם.</li>
 <li>מתווכחים, מצביעים וחושפים. שתול שנתפס מקבל ניחוש אחד אחרון.</li></ol>
@@ -243,53 +308,9 @@ dialog .go,.night dialog .go{background:var(--night);color:var(--sun);margin-top
 <button class="go" data-close>הבנתי</button></dialog>
 <dialog id="ask"><h2 id="askT"></h2><div id="askB"></div></dialog>
 
-<script>
-{
-// כל פריט: מילה|רמז לשתול
-const CATS = [
-{ id:'food', name:'אוכל', icon:'M4 6Q12 2 20 6L12 21ZM10 9h.01M14 10h.01M12 14h.01', w:`
-פיצה|מזמינים עם חברים;פלאפל|אוכל רחוב מטוגן;חומוס|אוכלים עם פיתה;שקשוקה|ארוחת בוקר חמה;סושי|מגיע מאסיה;גלידה|קינוח קר;במבה|חטיף של ילדים;לחמנייה|קונים במאפייה;המבורגר|אוכלים עם הידיים;צ'יפס|תוספת מטוגנת;פנקייק|בוקר מתוק;לביבה|מטגנים במחבת;קרואסון|מאפה עם קפה;מרק עוף|מנחם כשחולים;אבטיח|מרענן בקיץ;תות|פרי קטן של חורף;בננה|פרי שלוקחים לדרך;אננס|פרי טרופי;לימון|מוסיפים לטעם;אבוקדו|מורחים על לחם;שוקולד|פינוק מתוק;וופל|קינוח עם תוספות;דבש|מתוק וטבעי;ביצה קשה|חלבון פשוט להכנה;טוסט|ארוחה מהירה וחמה;פסטה|מבשלים במים רותחים;קוסקוס|מנה צפון אפריקאית;שווארמה|בשר בפיתה;סביח|כריך ישראלי עיראקי;בורקס|מאפה ממולא;חלה|על שולחן השבת;קרמבו|ממתק של חורף;פופקורן|אוכלים מול מסך;סוכרייה על מקל|ממתק שנמשך הרבה זמן;זיתים|יש ירוקים ושחורים;חמוצים|בצד של המנה;קוטג'|מוצר חלב בסיסי;טחינה|רוטב מזרח תיכוני;סלט ירקות|מנה קרה וטרייה;אורז|תוספת לכל ארוחה;שניצל|צהריים של ילדים;עוגת גבינה|קינוח חלבי;סופגנייה|מטוגן ומתוק;ג'חנון|מאכל תימני;תירס|ירק שילדים אוהבים`},
-{ id:'animals', name:'חיות', icon:'M12 20c-4 0-6-2-5-4.500S10 12 12 12s4 1 5 3.500S16 20 12 20ZM5 10h.01M9 6h.01M15 6h.01M19 10h.01', w:`
-כלב|חיית מחמד נאמנה;חתול|מסתובב גם ברחוב;אריה|טורף גדול;פיל|יונק ענק;ג'ירפה|אוכלת עלים;קוף|חיה חכמה ושובבה;פינגווין|עוף שלא עף;דולפין|יונק ימי חברותי;כריש|מפחיד בים;תמנון|חי בקרקעית הים;ינשוף|פעיל בלילה;תוכי|ציפור צבעונית;יונה|ציפור של עיר;נשר|עוף גדול;תרנגול|חי בלול;פרה|חיית משק גדולה;סוס|חיה שעובדת עם אנשים;חמור|סוחב משאות;גמל|מסתדר בלי מים;כבשה|חיה בעדר;עז|נותנת חלב;ארנב|קטן ופרוותי;קיפוד|יצור לילי קטן;צב|נושא הגנה על הגוף;נחש|זוחל שמפחדים ממנו;תנין|אורב במים;צפרדע|חיה ליד מים;זיקית|זוחל עם יכולת מיוחדת;פרפר|חרק יפה;דבורה|חרק מועיל;נמלה|חרק חרוץ;עכביש|קטן ומפחיד;יתוש|מטרד של קיץ;ג'וק|אורח לא רצוי;דב|גדול ופרוותי;זאב|קרוב משפחה של הכלב;שועל|טורף קטן;קנגורו|חיה אוסטרלית;קואלה|חיה חמודה על עץ;זברה|רצה בסוואנה;היפופוטם|אפריקאי שאוהב מים;קרנף|כבד ומסוכן;חילזון|יוצא אחרי הגשם;דג זהב|חיית מחמד שקטה;עטלף|יונק מעופף`},
-{ id:'jobs', name:'מקצועות', icon:'M3 8h18v12H3ZM9 8V4h6v4M3 13h18', w:`
-רופא|מטפל באנשים;מורה|עובד עם ילדים;טבח|עובד במטבח;טייס|מקצוע עם מדים;נהג אוטובוס|פוגש נוסעים כל היום;כבאי|מגיע בחירום;שוטר|שומר על החוק;ספר|דואג למראה שלנו;חשמלאי|מגיע לתקן בבית;אינסטלטור|קוראים לו כשדולף;נגר|בונה רהיטים;גנן|עובד בחוץ עם צמחים;חקלאי|קם מוקדם לשדה;דייג|עובד ליד הים;שחקן תיאטרון|עומד מול קהל;זמר|אמן מפורסם;צייר|אמן עם סטודיו;צלם|עובד באירועים;עיתונאי|מחפש סיפורים;סופר|עובד לבד מול דף;עורך דין|לובש חליפה;שופט|מחליט על אחרים;אדריכל|מתכנן בניינים;מהנדס|צריך תואר טכני;מתכנת|יושב מול מחשב;וטרינר|מטפל במי שלא מדבר;רופא שיניים|מפחדים ללכת אליו;אחות|עובדת במשמרות;פסיכולוג|מקשיב לבעיות;מלצר|חי מטיפים;ברמן|עובד בלילות;קופאי|פוגש כל לקוח;דוור|מסתובב בשכונה;מאבטח|עומד בכניסה;מציל|עבודה של קיץ;מדריך טיולים|מוביל קבוצה;אסטרונאוט|חלום של ילדים;קוסם|מופיע בימי הולדת;ליצן|מתחפש לעבודה;דיילת|מטיילת בעולם;מוכר בשוק|צועק כדי למכור;אופה|עובד לפני הזריחה;שען|עבודה עדינה וקטנה;ארכאולוג|מחפש דברים עתיקים;בלש|פותר תעלומות`},
-{ id:'israel', name:'מקומות בארץ', icon:'M12 21S5 14 5 9a7 7 0 0 1 14 0c0 5-7 12-7 12ZM12 9h.01', w:`
-ירושלים|עיר קדושה;תל אביב|עיר שלא ישנה;חיפה|עיר על הר;אילת|נוסעים לשם לחופשה;באר שבע|עיר גדולה בדרום;פתח תקווה|עיר ותיקה במרכז;נתניה|עיר חוף עם תיירים;אשדוד|עיר נמל;אשקלון|עיר דרומית על הים;טבריה|עיר נופש בצפון;צפת|עיר של מיסטיקה;עכו|עיר עתיקה על הים;נצרת|עיר חשובה לנוצרים;ים המלח|מקום עם מים מיוחדים;הכנרת|מקור מים;החרמון|נוסעים לשם בחורף;מצדה|אתר היסטורי במדבר;הכותל|מקום תפילה;עין גדי|שמורת טבע במדבר;מכתש רמון|נוף ענק בנגב;ראש הנקרה|קצה הארץ;קיסריה|הופעות ליד הים;יפו העתיקה|סמטאות וגלריות;שוק הכרמל|קניות באמצע העיר;מחנה יהודה|אוכל ובילוי בירושלים;נמל התעופה בן גוריון|שם מתחילה חופשה;מגדלי עזריאלי|רואים אותם מרחוק;הגנים הבהאיים|מקום מטופח ומצולם;הספארי ברמת גן|יום כיף עם ילדים;לונה פארק|מתקנים ותורים;סופרלנד|כיף בראשון לציון;מוזיאון ישראל|מקום לתרבות;יד ושם|מקום לזיכרון;הכנסת|בניין ממשלתי;דיזנגוף סנטר|קניון ותיק;כביש 6|נוסעים בו מהר;נתיבי איילון|עמוס בבוקר;הירקון|פארק ומים בעיר;הבניאס|מים זורמים בצפון;תמנע|פארק ליד אילת;זכרון יעקב|מושבה עם יקבים;מערת הנטיפים|קריר ומתחת לאדמה;הר תבור|הר בצפון;מיני ישראל|כל הארץ במקום אחד;אצטדיון בלומפילד|אלפי אנשים צועקים`},
-{ id:'world', name:'טיול בעולם', icon:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18', w:`
-פריז|עיר רומנטית;לונדון|בירה אירופית גשומה;ניו יורק|עיר עם גורדי שחקים;רומא|היסטוריה ואוכל טוב;ברצלונה|עיר עם חוף וכדורגל;אמסטרדם|עיר של תעלות;ברלין|עיר של מועדונים והיסטוריה;פראג|עיר יפה וזולה;ונציה|עיר בלי מכוניות;אתונה|בירה עתיקה;טוקיו|עיר ענקית וטכנולוגית;בנגקוק|אוכל רחוב ושווקים;דובאי|יוקרה במדבר;איסטנבול|עיר בשתי יבשות;קהיר|עיר ערבית ענקית;סידני|עיר בצד השני של העולם;ריו דה ז'ניירו|מסיבות וחופים;לאס וגאס|עיר של הימורים;הוליווד|מפורסמים;הוואי|איים אקזוטיים;איסלנד|טבע קפוא;שווייץ|הרים וכסף;הודו|יעד אחרי צבא;סין|מדינה עם המון אנשים;יפן|תרבות מיוחדת באסיה;ברזיל|מדינה דרום אמריקאית חמה;ארגנטינה|בשר וכדורגל;מקסיקו|אוכל חריף ומוזיקה;קנדה|צפונית וקרה;אוסטרליה|חיות מוזרות;דרום אפריקה|טבע פראי;מרוקו|שווקים וצבעים;יוון|חופשה קרובה לישראל;תאילנד|חופים ומסאז';מגדל אייפל|מבנה שמצטלמים איתו;פסל החירות|סמל אמריקאי;החומה הסינית|מבנה ארוך ועתיק;הפירמידות|קברים עתיקים;הקולוסיאום|אצטדיון עתיק;מגדל פיזה|תמונה מצחיקה מהטיול;ביג בן|סמל של לונדון;הר האוורסט|אתגר למטפסים;הקוטב הצפוני|קר ומרוחק;הים הקריבי|שיט וחופים;מדבר סהרה|חול וחום`},
-{ id:'home', name:'בבית', icon:'M3 11 12 4l9 7M5 10v10h14V10M10 20v-6h4v6', w:`
-ספה|רהיט בסלון;מקרר|מכשיר גדול במטבח;מיקרוגל|מחמם מהר;תנור|אופים בו;מכונת כביסה|מכשיר רועש;מדיח|חוסך עבודה במטבח;שואב אבק|מנקים איתו;מזגן|מפעילים בקיץ;מאוורר|מקרר בזול;טלוויזיה|כולם יושבים מולה;שלט|נעלם בין הכריות;מיטה|נחים עליה;כרית|רך ונעים;שמיכה|מתכסים בה;ארון|שמים בו בגדים;מראה|מסתכלים בה בבוקר;מקלחת|נכנסים כל יום;אסלה|בחדר השירותים;נייר טואלט|נגמר ברגע הלא נכון;מברשת שיניים|לכל אחד יש אחת;מגבת|משתמשים אחרי מים;סבון|שומר על ניקיון;מספריים|כלי חד;סכין|כלי מטבח מסוכן;כפית|קטנה במגירה;מזלג|אוכלים איתו;סיר|מבשלים בו;קומקום|לפני שמכינים קפה;כוס|שותים ממנה;פותחן|מחפשים אותו בפיקניק;מטאטא|מנקה בלי חשמל;סמרטוט רצפה|ניקיון של שישי;פח אשפה|מרוקנים כל יום;דלת|עוברים דרכה;מפתח|לא לשכוח כשיוצאים;חלון|רואים דרכו;וילון|תלוי ליד האור;שטיח|על הרצפה;מנורה|מדליקים בערב;נר|אווירה רומנטית;שעון מעורר|שונאים אותו בבוקר;עציץ|קישוט חי;סולם|עולים עליו;פטיש|כלי עבודה;מטען|כולם מבקשים אותו`},
-{ id:'movies', name:'סרטים וסדרות', icon:'M3 10h18v10H3ZM3 10l1-5 17-1v4M8 5l2 4M14 4.500l2 4', w:`
-טיטאניק|סיפור אהבה עצוב;הארי פוטר|קסם ובית ספר;מלך האריות|סרט מצויר עם שירים;שר הטבעות|פנטזיה ארוכה;מלחמת הכוכבים|מדע בדיוני קלאסי;ספיידרמן|גיבור על צעיר;באטמן|גיבור בלי כוחות;סופרמן|גיבור על חזק;הנוקמים|הרבה גיבורים יחד;שרק|אנימציה מצחיקה;לשבור את הקרח|ילדות יודעות את השירים;צעצוע של סיפור|אנימציה על חברות;למצוא את נמו|הרפתקה בים;המטריקס|פעולה ומציאות מדומה;פארק היורה|חיות מסוכנות;בחזרה לעתיד|מסע בזמן;אינדיאנה ג'ונס|הרפתקן ואוצרות;ג'יימס בונד|סדרת סרטי פעולה;הסנדק|סרט פשע קלאסי;רוקי|סרט ספורט;פורסט גאמפ|סיפור חיים מרגש;שובר שורות|סדרת פשע;משחקי הכס|מלחמה על שלטון;חברים|קומדיה ניו יורקית;המשרד|קומדיה על עבודה;משפחת סימפסון|מצוירת שנמשכת שנים;בוב ספוג|מצוירת לילדים;בית הנייר|שוד גדול;משחקי הדיונון|תחרות קטלנית;דברים מוזרים|ילדים ומפלצות;שרלוק הולמס|פותר תעלומות;ארץ נהדרת|סאטירה ישראלית;האח הגדול|ריאליטי בבית סגור;הישרדות|ריאליטי בחוץ;הכוכב הבא|תוכנית שירה;גבעת חלפון|קומדיה צבאית ישנה;פאודה|מתח ישראלי;קופה ראשית|קומדיה ישראלית על עבודה;שטיסל|סדרה על משפחה דתית;מאסטר שף|ריאליטי בישול;פוקימון|אנימציה יפנית;מיקי מאוס|דמות מצוירת ותיקה;שלגייה|נסיכה ומכשפה;סינדרלה|נסיכה ונשף;פינוקיו|אגדה על ילד`},
-{ id:'sport', name:'ספורט', icon:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM5 6c4 3 4 9 0 12M19 6c-4 3-4 9 0 12', w:`
-כדורגל|הכי פופולרי בעולם;כדורסל|משחק של גבוהים;טניס|משחק של אחד נגד אחד;שחייה|ספורט במים;ריצת מרתון|דורש אימונים ארוכים;אופניים|ספורט וגם תחבורה;גלישת גלים|ספורט ים;סקי|ספורט חורף;אגרוף|ספורט עם מכות;ג'ודו|מדליות לישראל;קראטה|אומנות לחימה;שחמט|מתאמצים רק בראש;טניס שולחן|משחקים בפנים;כדורעף|קבוצה מול קבוצה;כדוריד|זורקים לשער;בייסבול|ספורט אמריקאי;פוטבול|ספורט אמריקאי אלים;גולף|ספורט של עשירים;באולינג|בילוי עם חברים;סנוקר|משחקים בפאב;החלקה על הקרח|ספורט אלגנטי וקר;סקייטבורד|תחביב של בני נוער;יוגה|רוגע וגמישות;פילאטיס|שיעור בסטודיו;חדר כושר|מנוי שלא מנצלים;קפיצה לגובה|ענף באתלטיקה;קפיצה לרוחק|ריצה ואז תנופה;התעמלות קרקע|תרגילים מול שופטים;רכיבה על סוסים|ספורט עם חיה;סיף|קרב עם ציוד;חץ וקשת|צריך יד יציבה;טיפוס קירות|לא למי שמפחד מגובה;צלילה|רואים עולם אחר;קיאקים|שיט בנחל;פורמולה 1|מרוץ;מטקות|ספורט חוף ישראלי;פנדל|רגע מכריע;כרטיס אדום|עונש במשחק;שופט כדורגל|כולם כועסים עליו;גביע|פרס למנצחים;אולימפיאדה|אירוע בינלאומי;מונדיאל|כל העולם צופה;אוהדים|נמצאים ביציע;ספסל|מקום של מחליפים;הארכה|כשאין מנצח`},
-{ id:'school', name:'בית ספר', icon:'M12 6C9 4 6 4 3 5v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1ZM12 6v14', w:`
-מבחן|לומדים לקראתו;הפסקה|כולם מחכים לה;צלצול|שומעים כמה פעמים ביום;מנהלת|הדמות הכי בכירה;מחנכת|מכירה כל תלמיד;תעודה|מקבלים פעמיים בשנה;שיעורי בית|עושים אחר הצהריים;ילקוט|סוחבים על הגב;קלמר|שמים בו ציוד;מחק|ציוד קטן;מחברת|כותבים בה;סרגל|ציוד לגאומטריה;מחשבון|מותר רק לפעמים;לוח|כולם מסתכלים עליו;קיוסק|קונים בו חטיפים;קפיטריה|אוכלים שם;ספרייה|מקום שקט;מעבדה|לומדים שם מדעים;שיעור ספורט|מחליפים בגדים;מתמטיקה|מקצוע עם תרגילים;אנגלית|שפה נוספת;היסטוריה|לומדים על העבר;תנ"ך|מקצוע עם טקסט עתיק;ספרות|קוראים ומנתחים;ביולוגיה|מקצוע על החיים;כימיה|מקצוע עם נוסחאות;פיזיקה|מקצוע מדעי קשה;גאוגרפיה|לומדים על העולם;אזרחות|מדברים על המדינה;טיול שנתי|אירוע שמחכים לו;מסיבת סיום|אירוע בסוף השנה;חופש גדול|חודשיים של כיף;בגרות|מלחיץ בתיכון;מגן|ציון;איחור|קורה בבוקר;חיסור|לא הגיעו;העתקה|אסור לעשות;שליף|עזרה לא חוקית;מועצת תלמידים|מייצגים את כולם;ועד כיתה|הורים שמארגנים;אסיפת הורים|תלמידים קצת חוששים;תורנות|כל פעם מישהו אחר;עבודה בקבוצות|עושים עם חברים;מצגת|מציגים לכיתה;תלבושת אחידה|לובשים כל יום`},
-{ id:'holidays', name:'חגים ומסורת', icon:'M9 10h6v11H9ZM12 10V8M12 3c2 2 2 5 0 5s-2-3 0-5Z', w:`
-ליל הסדר|כל המשפחה ביחד;מצה|אוכלים שבוע;חרוסת|על צלחת החג;אפיקומן|ילדים מקבלים פרס;ארבע הקושיות|שרים בערב החג;קריעת ים סוף|נס גדול;חנוכייה|מדליקים בערב;סביבון|צעצוע של חג;דמי חנוכה|ילדים מקבלים;פורים|חג שמח ורועש;אוזן המן|עוגייה של חג;משלוח מנות|נותנים לשכנים;רעשן|מרעישים איתו;מגילת אסתר|קוראים בבית הכנסת;תחפושת|לובשים פעם בשנה;ראש השנה|חג בסתיו;תפוח בדבש|מאכל עם ברכה;שופר|שומעים בבית הכנסת;רימון|פרי סמלי;יום כיפור|יום בלי מכוניות;סוכה|בונים בחצר;ארבעת המינים|קונים לפני החג;אושפיזין|מסורת של אירוח;שמחת תורה|רוקדים;ט"ו בשבט|חג של טבע;פירות יבשים|חטיף של חורף;ל"ג בעומר|ילדים אוספים קרשים;מדורה|יושבים סביבה;שבועות|חג עם אוכל חלבי;יום העצמאות|חוגגים בחוץ;מנגל|אוכל וחברים בפארק;זיקוקים|מופע בלילה;פטיש פלסטיק|משגע את ההורים;מטס|כולם מסתכלים ויוצאים לחוף;קידוש|לפני הארוחה;נרות שבת|לפני שקיעה;הבדלה|במוצאי שבת;חתונה|אירוע משפחתי;חופה|רגע מרגש באירוע;שבירת הכוס|ואז כולם צועקים;בר מצווה|חגיגה של גיל צעיר;סוכריות בבית הכנסת|ילדים רצים לאסוף;כיפה|סימן מסורתי;מזוזה|יש כמעט בכל בית;ספר תורה|חפץ קדוש`},
-{ id:'nature', name:'טבע ומזג אוויר', icon:'M2 20 9 7l4 7 3-4 6 10ZM18 5h.01', w:`
-שמש|רואים ביום;ירח|רואים בלילה;כוכב נופל|רגע נדיר בשמיים;קשת בענן|תופעה צבעונית;ברק|קורה בסערה;רעם|מפחיד כלבים;גשם|מגיע בחורף;שלג|נדיר בישראל;ברד|פוגע במכוניות;ערפל|מסוכן לנהיגה;סופת חול|סוגרים חלונות;הוריקן|אסון טבע בארצות הברית;צונאמי|אסון מהים;רעידת אדמה|אסון פתאומי;הר געש|מסוכן וחם;ים|הולכים אליו בקיץ;נהר|מים מתוקים;אגם|מים מוקפים ביבשה;מפל|מצטלמים לידו בטיול;מערה|חשוך וקריר;מדבר|מעט חיים;נווה מדבר|מים במקום יבש;יער|הרבה עצים;ג'ונגל|טבע צפוף ורטוב;אי בודד|מוקף מים;קרחון|ענק וקפוא;חול|נדבק לרגליים;צדף|אוספים בחוף;אצטרובל|נופל מעץ;פטרייה|צומחת אחרי גשם;קקטוס|צמח של מקום חם;שושנה|פרח;חמנייה|פרח גבוה;כלנית|פרח בר ישראלי;רקפת|פרח של חורף;עץ זית|עץ ישראלי;דקל|עץ של אזור חם;ברוש|עץ גבוה וצר;עלה|חלק מצמח;שורש|חלק מצמח;דשא|ירוק בפארק;שלולית|ילדים קופצים בה;שקיעה|רומנטי בחוף;זריחה|צריך לקום מוקדם;ליקוי חמה|אירוע נדיר בשמיים`},
-{ id:'local', name:'ישראלי לגמרי', icon:'M5 9h11v6a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5ZM16 11h2a2 2 0 0 1 0 5h-2M8 3v3M12 3v3', w:`
-קפה שחור|שותים במילואים;פקק תנועה|מעצבן בדרך;תור בדואר|בזבוז זמן;רק שאלה|אומרים כשיש תור;מילואים|קוראים לך פתאום;טירונות|התחלה קשה;קיטבג|תיק של חיילים;על האש|אוכל עם חברים;פארק ביום העצמאות|עמוס בטירוף;מטקות בחוף|מפריע לנוחים;ארטיק בחוף|מוכרים בצעקות;שישי בצהריים|הכול מתחיל להיסגר;ארוחת שישי|אוכלים אצל אמא;מוצאי שבת|יוצאים לבלות;קבוצת וואטסאפ משפחתית|יותר מדי הודעות;ועד בית|שכנים רבים;דמי ועד|תשלום קבוע;מאבק על חנייה|קורה בכל עיר;כחול לבן|קשור לרכב;דוח חנייה|הפתעה לא נעימה;רב קו|משתמשים בנסיעה;מונית שירות|תחבורה בשבת;רכבת ישראל|תחבורה של חיילים;יאללה ביי|אומרים בטלפון;חמסה|תולים בבית;כפכפים|נעלי קיץ;כובע טמבל|סמל ישראלי ישן;קיבוץ|מקום לגור בו;מכולת שכונתית|קונים שם חלב;קניון|בורחים אליו מהחום;שוק הפשפשים|דברים ישנים;מבצע אחד פלוס אחד|שיטה בסופר;דוד שמש|מים חמים;תריס|חלק מהחלון;מרפסת שמש|חלק מהדירה;קומזיץ|ערב בחוץ;תנועת נוער|פעילות אחר הצהריים;מחנה קיץ|ילדים בלי הורים;טיול אחרי צבא|חודשים בחו"ל;חתונה של 500 איש|הרבה אוכל ורעש;סטארט אפ|חלום להתעשר;מיץ פטל|שתייה של ילדים;קולה בשקית|נוסטלגיה של ילדות;גרעינים|מפצחים;חמסין|מזג אוויר מתיש`}
-];
-// מילים קשות: מילה|רמז לשתול
-const HARD={
-food:`כמהין|מרכיב של מסעדות יוקרה;זעפרן|תבלין;ארטישוק|ירק שמסובך לאכול;קינואה|תחליף בריא לאורז;טופו|אוכל של טבעונים;חזרת|חריף שעולה לאף;צלפים|מוסיפים מליחות;אנשובי|תוספת שלא כולם אוהבים;קימצ'י|תוספת קוריאנית;ריזוטו|מנה איטלקית;סופלה|קינוח חם;קרם ברולה|קינוח צרפתי;מרציפן|ממתק משקדים;קפה נטול|שותים בערב;חמאת בוטנים|ממרח אמריקאי;רוטב סויה|נוזל מלוח;חומץ בלסמי|לתיבול סלט;שמרים|מרכיב באפייה;ג'לטין|נותן מרקם לקינוח;קרפצ'יו|מנה ראשונה לא מבושלת;פונדו|טובלים יחד;טאפאס|מנות קטנות מספרד;עמבה|רוטב לפיתה;קובה סלק|מרק עיראקי;ממליגה|דייסה רומנית;חריימה|דג ברוטב;גפילטע פיש|מאכל אשכנזי;אומאמי|סוג של טעם;אכילה רגשית|קורה כשעצובים;שאריות|אוכלים למחרת`,
-animals:`ציפורים נודדות|עוברות מעל ישראל;עצלן|לא ממהר לשום מקום;ברווזן|יונק מוזר מאוסטרליה;דוכיפת|ציפור ישראלית;סלמנדרה|דו חיים צבעוני;חמוס|טורף קטן וארוך;גירית|חופרת בלילה;נמייה|מתמודדת עם נחשים;דורבן|מכרסם עם הגנה;צבוע|אוכל נבלות;לטאה|זוחל קטן;מדוזה|הורסת יום בים;סוסון ים|דג שלא נראה כמו דג;כוכב ים|נצמד לסלעים;גחלילית|חרק של לילה;גמל שלמה|חרק טורף;חיפושית זבל|חרק עם עבודה מלוכלכת;קרצייה|טפיל על כלבים;טווס|עוף יפה וגאה;פלמינגו|ציפור ורודה;שחף|ציפור של חוף;עורב|ציפור חכמה ורועשת;קוקייה|מטילה בקן זר;פיטון|נחש בלי ארס;ורן|לטאה גדולה;לווייתן|הכי גדול בים;יען|עוף שרץ מהר;למה|חיה מדרום אמריקה;פרוקי רגליים|קבוצה עם המון מינים;חיית מחמד וירטואלית|צעצוע שצריך טיפול`,
-jobs:`דיפלומט|מייצג מדינה;מתווך דירות|מרוויח מעסקה;שמאי|קובע כמה שווה;רואה חשבון|מטפל במיסים;אקטואר|מתמטיקה של ביטוח;נוטריון|מאשר מסמכים;בודק תוכנה|עובד בהייטק;מנהל מוצר|מחבר בין צוותים;פקח טיסה|אחריות גדולה בשדה תעופה;מתורגמן|מגשר בין שפות;מתרגם כתוביות|עובד עם סרטים;מפיק אירועים|דואג שהכול יקרה;מעצב תפאורה|מאחורי הקלעים;כפילן|מסתכן בסרטים;מדובב|שומעים ולא רואים;מאפר|עובד עם כלות ושחקנים;סומלייה|מומחה במסעדה;דבוראי|לובש הגנה לעבודה;פרוותן|מקצוע שנעלם;זגג|מתקן חלונות;סנדלר|מתקן מה שלובשים;חייט|מתאים בגדים;חוקר פרטי|עוקב בסתר;סוקר|שואל המון אנשים;לוביסט|משפיע על פוליטיקאים;מגשר|עוזר לסיים סכסוך;אוצר במוזיאון|מארגן תערוכות;מכונאי מטוסים|מתקן משהו ענק;גנטיקאי|מדען של תורשה;משפיען|חי מרשתות חברתיות`,
-israel:`המוביל הארצי|קשור למים;נחל פולג|טבע ליד נתניה;חוף אכזיב|חוף בצפון;מבצר נמרוד|טירה בגולן;הר הארבל|תצפית על הכנרת;הסטף|טיול ליד ירושלים;מערות בית גוברין|מקום חצוב;הרצליה פיתוח|הייטק ווילות;נווה צדק|שכונה יוקרתית;שכונת פלורנטין|שכונה של צעירים;מאה שערים|שכונה ירושלמית;גשר המיתרים|כניסה לעיר;תחנת הכוח בחדרה|רואים מכביש החוף;בתי הזיקוק|תעשייה במפרץ;קו פרשת המים|מונח בגאוגרפיה;הערבה|אזור חם וריק;מעלה עקרבים|כביש מסוכן במדבר;חולות ניצנים|טבע ליד אשקלון;אגמון החולה|מטיילים שם בחורף;יער ירושלים|טבע ליד הבירה;מושבה גרמנית|רחוב עם בתים יפים;גן השלושה|מתרחצים כל השנה;תל מגידו|אתר ארכאולוגי;בית שערים|קברים עתיקים;נמל חיפה|אוניות ומכולות;הכפר הנוקדי|אירוח במדבר;מצפה הכוכבים ברמון|מבקרים בלילה;שדה בוקר|קשור לראש ממשלה;מנהרות הכרמל|חוסך פקקים;מחלף גלילות|נהגים מכירים אותו`,
-world:`הוותיקן|מדינה דתית;טרנסילבניה|אזור מפחיד ברומניה;סיביר|קור קיצוני;גרינלנד|אי ענק;מונקו|מיליונרים ומכוניות;ליכטנשטיין|מדינה זעירה באירופה;מדגסקר|אי ליד אפריקה;איי גלפגוס|בעלי חיים מיוחדים;אי הפסחא|פסלים מסתוריים;משולש ברמודה|תעלומה בים;תעלת סואץ|אוניות במזרח התיכון;תעלת פנמה|אוניות באמריקה;מצר גיברלטר|בין שתי יבשות;קו המשווה|קו דמיוני;מאצ'ו פיצ'ו|עיר עתיקה בהרים;פטרה|אתר עתיק ליד ישראל;פומפיי|עיר שנחרבה;סטונהנג'|אבנים מסתוריות;הטאג' מאהאל|מבנה לבן מפורסם;אנגקור ואט|מקדש באסיה;ארמון ורסאי|מלכים צרפתים;צ'רנוביל|מקום נטוש;הרי האלפים|סקי באירופה;הפיורדים|נוף סקנדינבי;דרך המשי|נתיב עתיק;טרמינל מעבר|בין שתי טיסות;ג'ט לג|סובלים אחרי טיסה;מכס|עוברים בשדה תעופה;ביטוח נסיעות|קונים לפני טיסה;אזור זמן|משנים את השעון`,
-home:`ונטוז|פותר סתימה;גרב בלי זוג|תעלומת הכביסה;מנעול|קשור לביטחון;ציר של דלת|חלק מתכת קטן;פיוז|קשור להפסקת חשמל;שעון חשמל|מודד צריכה;ברז ניתוק|מחפשים כשיש הצפה;סיפון|צנרת מתחת לכיור;אטב|משתמשים בכביסה;קולב|בתוך הארון;מסננת|אחרי בישול פסטה;מגרדת|כלי לגבינה;מערוך|כלי לאפייה;משפך|מעבירים נוזלים;קולפן|מכינים איתו ירקות;תרמוס|לוקחים לטיול;מגירת הבלגן|מוצאים בה הכול;כבל מאריך|פותר בעיה של מרחק;מפצל|מחברים כמה מכשירים;פלס|בודקים שישר;מברג|כלי עבודה בסיסי;מקדחה|כלי עבודה רועש;דיבל|לפני שתולים תמונה;סיליקון|משתמשים במקלחת;טפט|קישוט לקיר;אדן|ליד החלון;משקוף|מסגרת;מזווה|שומרים בו אוכל;מסיר שומנים|חומר ניקוי;הוראות הרכבה|מגיעות עם רהיט`,
-movies:`ההתחלה|סרט מבלבל;מועדון קרב|סרט עם טוויסט;ספרות זולה|סרט של טרנטינו;שתיקת הכבשים|רוצח וחוקרת;המופע של טרומן|אדם שלא יודע את האמת;הניצוץ|אימה במלון;פסיכו|אימה בשחור לבן;קזבלנקה|רומנטיקה בזמן מלחמה;האזרח קיין|קלאסיקה שמבקרים אוהבים;בלייד ראנר|עתיד אפל;שליחות קטלנית|רובוט ופעולה;בין כוכבים|מסע בחלל;החוש השישי|ילד עם סוד;חומות של תקווה|דרמת כלא;אמלי|סרט צרפתי מתוק;פרזיטים|סרט קוריאני זוכה אוסקר;הרוזן ממונטה כריסטו|סיפור נקמה;מראה שחורה|טכנולוגיה מפחידה;סיינפלד|קומדיה משנות התשעים;טווין פיקס|תעלומה בעיירה;הסמויה|משטרה ופשע בעיר;יורשים|משפחה עשירה רבה;הנוסע השמיני|אימה בחלל;בטיפול|סדרה של שיחות;קרובים קרובים|קומדיה ישראלית ותיקה;זהו זה|בידור ישראלי ותיק;ספויילר|הורס את החוויה;סוף פתוח|משאיר שאלות;פלאשבק|טכניקה של סיפור;תפקיד אורח|הופעה קצרה`,
-sport:`קרלינג|ספורט קרח משונה;דקתלון|תחרות אתלטיקה ארוכה;טריאתלון|שילוב של ענפים;ביאתלון|שילוב של חורף ודיוק;באנג'י|אקסטרים מגובה;פולו|משחק על סוסים;קריקט|אהוב בהודו;רוגבי|קשוח ובלי קסדות;בדמינטון|משחק מחבט קל;סקווש|משחק מחבט באולם;היאבקות סומו|ספורט יפני;קפוארה|אומנות ברזילאית;פארקור|אקסטרים בעיר;שחייה צורנית|ריקוד במים;קפיצה למים|כמה שניות באוויר;הטלת כידון|זורקים באתלטיקה;הדיפת כדור ברזל|תחרות של חזקים;ריצת משוכות|ריצה עם מכשולים;מרוץ שליחים|ריצה קבוצתית;נבדל|חוק מבלבל בכדורגל;שופט וידאו|עוצר את המשחק;שער עצמי|רגע מביך;שלושער|הישג אישי בכדורגל;טריפל דאבל|הישג אישי בכדורסל;שובר שוויון|קורה בטניס;פציעה ברצועה הצולבת|סיוט של ספורטאי;סימום|פוסלים בגללו;דרבי|משחק טעון;חלון ההעברות|קונים ומוכרים שחקנים;מאמן זמני|אחרי שמפטרים מישהו`,
-school:`משוואה עם שני נעלמים|תרגיל באלגברה;חוק פיתגורס|גאומטריה;הטבלה המחזורית|תלויה במעבדה;פוטוסינתזה|תהליך בצמחים;מיטוכונדריה|חלק זעיר בגוף;כוח הכבידה|ניוטון;לוח הכפל|משננים ביסודי;שורש ריבועי|פעולה בחשבון;שבר עשרוני|סוג של מספר;פאי|מספר מפורסם;גרף|מציג נתונים;מטאפורה|אמצעי בשירה;חזרתיות|אמצעי בשיר להדגשה;בניין התפעל|דקדוק של פעלים;סמיכות|שתי מילים בדקדוק;שם תואר|חלק דיבר;פיסוק|סימנים בטקסט;ביבליוגרפיה|חלק מעבודה כתובה;טיעון ונימוק|כתיבת דעה;מיקוד|תלמידים שמחים לקבל;מועד ב|ניסיון נוסף;ציון מגן|נקבע לפני הבחינה;פקטור|משפר ציונים;הקלות|עוזרות בבחינה;דנ"א|קשור לתורשה;יועצת|מדברים איתה על בעיות;מורה מחליף|לא לוקחים אותו ברצינות;שעה חופשית|כשמורה לא הגיע;הערת משמעת|ההורים רואים;עבודת שורשים|מראיינים את המשפחה`,
-holidays:`ביעור חמץ|עושים בבוקר ערב החג;ספירת העומר|נמשכת שבועות;בדיקת חמץ|מסתובבים בבית בחושך;כרפס|ירק בליל הסדר;מרור|לא טעים בכוונה;כוס אליהו|לאורח שלא מגיע;חד גדיא|שיר בסוף הערב;דיינו|שיר עם פזמון;תשליך|עומדים ליד מים;כל נדרי|תפילה מרגשת;נעילה|כולם כבר רעבים;כפרות|מנהג שנוי במחלוקת;הושענא רבה|סוף חול המועד;הקפות|ריקודים עם ספר;סכך|חלק מהסוכה;שמש של חנוכייה|יש לו תפקיד מיוחד;נס פך השמן|הסיבה לחג;אל הניסים|תוספת לתפילה;תענית אסתר|יום צום;שושן פורים|חוגגים בירושלים;תיקון ליל שבועות|לומדים עד מאוחר;ביכורים|ילדים עם טנא;תשעה באב|יום עצוב בקיץ;שנת שמיטה|קשורה לחקלאות;פרוזבול|פתרון הלכתי לכסף;עירוב|מאפשר לטלטל בשבת;מוקצה|כלל של שבת;כתובה|מסמך בחתונה;הפרשת חלה|מצווה באפייה;מימונה|מסורת מרוקאית`,
-nature:`זוהר הצפון|נוסעים רחוק לראות;אפקט הפרפר|תאוריה על תוצאות;גאות ושפל|קורה בים כל יום;חור שחור|תעלומה בחלל;גלקסיה|ענקית בחלל;כוכב הצפון|עזר לנווטים;מטאור|מגיע מהחלל;שכבת האוזון|מגינה עלינו;אפקט החממה|קשור להתחממות;לחץ אטמוספרי|מרגישים בטיסה;חזית קרה|שומעים בתחזית;טל|רטיבות בלי גשם;כפור|מזיק לחקלאים;טורנדו|סערה בארצות הברית;מערבולת|סכנה לשחיינים;חולות נודדים|נוף מדברי משתנה;פאטה מורגנה|קורה בחום כבד;נטיף וזקיף|נוצרים במערה;לבה|לוהטת ומסוכנת;גייזר|אטרקציה באיסלנד;טקטוניקת לוחות|מסבירה רעידות;מאובן|שריד עתיק;ענבר|משמש לתכשיטים;שונית אלמוגים|רואים עם שנורקל;פלנקטון|אוכל של לווייתנים;אבקנים|חלק מפרח;חזזית|גדלה על סלעים;טפיל|חי על אחרים;מין פולש|מזיק לסביבה;שרשרת מזון|קשר בין בעלי חיים`,
-local:`חתולי רחוב|יש בכל שכונה;קומבינה|פתרון לא לגמרי ישר;פראייר|אף אחד לא רוצה להיות;פרוטקציה|עוזר להתקדם;ראש קטן|גישה לעבודה;דווקא|מילה בלי תרגום;חוצפה|תכונה ישראלית;יהיה בסדר|משפט מרגיע;סחבק|סלנג לאדם;פדיחה|רגע לא נעים;תכלס|מילה שפותחת משפט;אחי|פנייה יומיומית;חפיפניק|מישהו שלא משקיע;שיטת מצליח|מנסים בלי בושה;הסדר תנועה חדש|מבלבל נהגים;טופס 101|מתחילים עבודה חדשה;ארנונה|משלמים לעירייה;משכנתה|התחייבות ארוכה;דמי מפתח|קשור לדירה ישנה;תמ"א 38|שיפוץ של בניין;ממ"ד|חדר בבית;גימלים|חיילים אוהבים לקבל;שבת בבסיס|חייל מבואס;קצין תורן|תפקיד בצבא;דיסקית|לחייל יש אחת;חוגר|נותן הנחות לחיילים;חינם אין כסף|ביטוי של קניות;בין הזמנים|חופש של ישיבות;חמשוש|סוף שבוע של חיילים;אחרי החגים|תירוץ ישראלי`
-};
-
-const parse=(s,l)=>s.trim().split(';').map(x=>[...x.trim().split('|'),l]);
-for(const c of CATS)c.words=[...parse(c.w,'easy'),...parse(HARD[c.id],'hard')];
+<script src="/qr.js" defer></script>
+<script type="module">
+import{CATS,buildPool,ownWords as parseOwn}from"/words.js";
 const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
 const rnd=n=>crypto.getRandomValues(new Uint32Array(1))[0]%n;
 const pick=a=>a[rnd(a.length)];
@@ -309,7 +330,7 @@ const PLANTS=[
 const FORK=`<path d="M56 44h8l3 56H53Z" fill="#dfe8ee"/><path d="M38 6h7v24h8V6h6v24h2V6h6v24h8V6h7v28Q82 54 60 54T38 34Z" fill="#dfe8ee"/><path d="M62 74Q66 52 98 52Q96 80 62 78ZM58 84Q52 64 22 66Q26 90 58 88Z" fill="${G}"/><path d="M50 72l20 8M50 80l20-7" stroke="#ffd23f" stroke-width="6"/>`;
 function pot(k,c,look=0,spy=false){
   const e=look*3,fill=POTS[c%6];
-  return `<svg viewBox="8 0 104 160" class="${spy?'spy':''}" aria-hidden="true">${spy?FORK:PLANTS[k%7]}<path d="M32 106H88L82 152Q81 158 75 158H45Q39 158 38 152Z" fill="${fill}"/><rect x="26" y="94" width="68" height="17" rx="5" fill="${fill}"/><path d="M33 111H87L86.300 117H33.700Z" fill="#0c3b2c" opacity=".22"/><g fill="#fff" stroke="#0c3b2c" stroke-width="2.500"><circle cx="50" cy="129" r="8"/><circle cx="70" cy="129" r="8"/></g><g fill="#0c3b2c"><circle cx="${50+e}" cy="129" r="4"/><circle cx="${70+e}" cy="129" r="4"/></g>${spy?'<path d="M53 146q3.500-4 7 0t7 0" fill="none" stroke="#0c3b2c" stroke-width="3" stroke-linecap="round"/><path d="M84 118q6 9 0 12t-5-3q0-4 5-9Z" fill="#6cc6ff"/>':'<path d="M56 145h8" stroke="#0c3b2c" stroke-width="3" stroke-linecap="round"/>'}</svg>`;
+  return `<svg viewBox="8 0 104 160" class="${spy?'spy':''}" aria-hidden="true">${spy?FORK:PLANTS[k%7]}<path d="M32 106H88L82 152Q81 158 75 158H45Q39 158 38 152Z" fill="${fill}" stroke="#0c3b2c" stroke-width="2.5"/><rect x="26" y="94" width="68" height="17" rx="5" fill="${fill}" stroke="#0c3b2c" stroke-width="2.5"/><path d="M33 111H87L86.300 117H33.700Z" fill="#0c3b2c" opacity=".22"/><g fill="#fff" stroke="#0c3b2c" stroke-width="2.500"><circle cx="50" cy="129" r="8"/><circle cx="70" cy="129" r="8"/></g><g fill="#0c3b2c"><circle cx="${50+e}" cy="129" r="4"/><circle cx="${70+e}" cy="129" r="4"/></g>${spy?'<path d="M53 146q3.500-4 7 0t7 0" fill="none" stroke="#0c3b2c" stroke-width="3" stroke-linecap="round"/><path d="M84 118q6 9 0 12t-5-3q0-4 5-9Z" fill="#6cc6ff"/>':'<path d="M56 145h8" stroke="#0c3b2c" stroke-width="3" stroke-linecap="round"/>'}</svg>`;
 }
 const face=(p,look,spy)=>pot(p.k,p.k+(p.id/7|0),look,spy);
 $('scene').innerHTML=[[4,5,1],[2,3,1],[6,4,1],[0,1,1],[1,0,1],[0,2,0,1],[3,3,-1],[5,2,-1],[4,1,-1],[1,4,-1],[2,0,-1]].map(a=>pot(...a)).join('');
@@ -319,7 +340,7 @@ const KEY='shatul-v1';
 const mk=id=>({id,name:'',k:id%7,score:0});
 let S={v:'home',players:[0,1,2,3].map(mk),nid:4,spies:1,level:'hard',hint:'word',chaos:'off',turn:60,sound:1,cats:['food','animals','local','home'],own:'',used:{},r:null};
 try{const o=JSON.parse(localStorage.getItem(KEY));if(o&&o.players?.length>=3)S={...S,...o,...(o.level?{}:{hint:'word'}),v:'home',r:null}}catch{}
-function save(){try{const{v,r,...o}=S;localStorage.setItem(KEY,JSON.stringify(o))}catch{}window.claude?.hot?.snapshot?.(()=>S)}
+function save(){try{const{v,r,...o}=S;localStorage.setItem(KEY,JSON.stringify(o))}catch{}}
 const nm=p=>p.name.trim()||'שחקן '+(S.players.indexOf(p)+1);
 const by=id=>S.players.find(p=>p.id===id);
 const maxSpies=()=>Math.min(4,Math.floor((S.players.length-1)/2));
@@ -334,17 +355,18 @@ const buzz=p=>{try{navigator.vibrate?.(p)}catch{}};
 const NIGHT={deal:1,vote:1};
 function go(v){S.v=v;for(const e of document.querySelectorAll('.view'))e.classList.toggle('on',e.id===v);
   document.body.classList.toggle('night',!!NIGHT[v]);document.querySelector('meta[name=theme-color]').content=NIGHT[v]?'#0c3b2c':'#ff9dbd';
-  ({setup:drawSetup,deal:drawDeal,play:drawPlay,vote:drawVote,result:drawResult})[v]?.();scrollTo(0,0);save()}
+  ({setup:drawSetup,deal:drawDeal,play:drawPlay,vote:drawVote,result:drawResult,room:drawRoom,home(){const b=$('backRoom');b.hidden=!N.code;b.textContent='לחזור לחדר '+N.code}})[v]?.();scrollTo(0,0);save()}
 function ask(title,html,on){$('askT').textContent=title;$('askB').innerHTML=html;$('ask').onclick=e=>{const b=e.target.closest('button');if(!b)return;$('ask').close();on(b.dataset.a)};$('ask').showModal()}
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
   if(b.dataset.go)go(b.dataset.go);
   if('close' in b.dataset)b.closest('dialog').close();
+  if(b.id==='jBack'){joining='';return go('home')}
   if(b.classList.contains('quit')){if(S.v==='result')return go('setup');
     ask('לעצור את הסיבוב?','<p>המילה והתפקידים יימחקו. הניקוד נשאר.</p><button class="go" data-a="y">לעצור</button><button class="link" data-a="n">להמשיך לשחק</button>',a=>{if(a==='y'){S.r=null;go('setup')}})}});
 $('howBtn').onclick=()=>{$('how').showModal();$('how').scrollTop=0};
 
 /* ---------- הגדרות ---------- */
-const ownWords=()=>S.own.split(/[\n,]+/).map(s=>s.trim()).filter(Boolean).map(s=>{const m=s.split(/\s+[-–|]\s+/);return[m[0],m[1]||'']});
+const ownWords=()=>parseOwn(S.own);
 const X='<svg viewBox="0 0 20 20"><path d="M4 4l12 12M16 4L4 16" stroke="currentColor" stroke-width="2.500" stroke-linecap="round"/></svg>';
 function drawPlayers(){
   $('plist').innerHTML=S.players.map((p,i)=>`<div class="prow">${face(p)}<input id="p${p.id}" data-p="${p.id}" maxlength="18" autocomplete="off" enterkeyhint="next" aria-label="שם של שחקן ${i+1}" placeholder="שחקן ${i+1}" value="${esc(p.name)}"><button class="x" data-x="${p.id}" aria-label="להסיר את ${esc(nm(p))}" ${S.players.length<4?'disabled':''}>${X}</button></div>`).join('');
@@ -352,20 +374,20 @@ function drawPlayers(){
 }
 const OPTS=[
  ['level','רמת המילים',()=>[['easy','קלות'],['hard','קשות'],['mix','מעורבב']],()=>({easy:'מילים שכולם מכירים. טוב לילדים.',hard:'מושגים, ביטויים ודברים שקשה לתאר במילה אחת.',mix:'קלות וקשות יחד.'})[S.level]],
- ['spies','כמה שתולים?',()=>[1,2,3,4].map(n=>[n,n,n>maxSpies()]),()=>maxSpies()<4?'ככל שיש יותר שחקנים, אפשר יותר שתולים.':''],
+ ['spies','כמה שתולים?',()=>[1,2,3,4].map(n=>[n,n,!editing&&n>maxSpies()]),()=>editing?'אם אין מספיק שחקנים, יהיו פחות שתולים.':maxSpies()<4?'ככל שיש יותר שחקנים, אפשר יותר שתולים.':''],
  ['hint','מה השתול מקבל?',()=>[['off','כלום'],['cat','קטגוריה'],['word','רמז מלא']],()=>({off:'למנוסים בלבד.',cat:'השתול יידע רק מאיזו קטגוריה המילה.',word:'קטגוריה וגם רמז שנותן כיוון לאלתור.'})[S.hint]],
  ['chaos','מצב בלגן',()=>[['off','כבוי'],['maybe','לפעמים'],['on','תמיד']],()=>({off:'בכל סיבוב יש מי שיודע את המילה.',maybe:'בערך אחד מכל שישה סיבובים, כולם שתולים. אף אחד לא יודע.',on:'כולם שתולים. אל תגלו להם.'})[S.chaos]],
  ['turn','זמן לכל שחקן',()=>[[0,'בלי'],[30,'חצי דקה'],[60,'דקה'],[120,'2 דקות']],()=>S.turn?'כשהזמן נגמר, התור עובר לבד לשחקן הבא.':'עוברים לשחקן הבא בכפתור.'],
  ['sound','צלילים',()=>[[1,'פועלים'],[0,'כבויים']],()=>'']];
-function drawOpts(){S.spies=Math.max(1,Math.min(S.spies,maxSpies()));
+function drawOpts(){if(!editing)S.spies=Math.max(1,Math.min(S.spies,maxSpies()));
   $('opts').innerHTML=OPTS.map(([k,t,o,n])=>`<div class="opt" role="group" aria-label="${t}"><span>${t}</span><div class="seg">${o().map(([v,l,d])=>`<button data-k="${k}" data-v="${v}" aria-pressed="${S[k]===v}" ${d?'disabled':''}>${l}</button>`).join('')}</div>${n()?`<small>${n()}</small>`:''}</div>`).join('')}
 function drawCats(){const all=CATS.every(c=>S.cats.includes(c.id));
   $('cats').innerHTML=[...CATS,{id:'own',name:'מילים משלכם',icon:'M4 20l1-5L16 4l4 4L9 19ZM14 6l4 4'}].map(c=>`<button class="cat" data-c="${c.id}" aria-pressed="${S.cats.includes(c.id)}"><i><svg viewBox="0 0 24 24"><path d="${c.icon}"/></svg></i><b>${c.name}</b></button>`).join('');
   $('allCats').textContent=all?'לנקות את הבחירה':'לבחור הכול';$('ownBox').hidden=!S.cats.includes('own');check()}
 function check(){const n=pool().length,own=S.cats.includes('own')&&!ownWords().length;$('ccount').textContent=n?n+' מילים':'';
   $('warn').textContent=!S.cats.length?'צריך לבחור לפחות קטגוריה אחת.':!n&&own?'כתבו לפחות מילה אחת משלכם.':'';$('start').disabled=!n}
-const pool=()=>[...CATS.filter(c=>S.cats.includes(c.id)).flatMap(c=>c.words.filter(w=>S.level==='mix'||w[2]===S.level).map(w=>[w[0],w[1],c.name])),...(S.cats.includes('own')?ownWords().map(w=>[w[0],w[1]||'מהרשימה שלכם','מילים משלכם']):[])];
-function drawSetup(){drawPlayers();$('own').value=S.own;drawCats();drawOpts()}
+const pool=()=>buildPool(S);
+function drawSetup(){$('who').hidden=editing;$('setT').textContent=editing?'החוקים של החדר':'מי משחק?';$('start').textContent=editing?'שמירה':'לחלק תפקידים';drawPlayers();$('own').value=S.own;drawCats();drawOpts()}
 $('plist').oninput=e=>{by(+e.target.dataset.p).name=e.target.value;save()};
 $('plist').onkeydown=e=>{if(e.key!=='Enter')return;const a=[...$('plist').querySelectorAll('input')],n=a[a.indexOf(e.target)+1];n?n.focus():e.target.blur()};
 $('plist').onclick=e=>{const b=e.target.closest('[data-x]');if(!b||S.players.length<4)return;S.players=S.players.filter(p=>p.id!=b.dataset.x);drawPlayers();drawOpts();save()};
@@ -374,7 +396,9 @@ $('cats').onclick=e=>{const b=e.target.closest('[data-c]');if(!b)return;const c=
 $('allCats').onclick=()=>{const own=S.cats.includes('own')?['own']:[];S.cats=CATS.every(c=>S.cats.includes(c.id))?own:[...CATS.map(c=>c.id),...own];drawCats();save()};
 $('own').oninput=e=>{S.own=e.target.value;check();save()};
 $('opts').onclick=e=>{const b=e.target.closest('[data-k]');if(!b)return;const{k,v}=b.dataset;S[k]=isNaN(v)?v:+v;drawOpts();check();$('opts').querySelector(`[data-k=${k}][data-v="${v}"]`).focus({preventScroll:true});beep(440);save()};
-$('start').onclick=()=>newRound();
+$('start').onclick=()=>{if(!editing)return newRound();editing=false;say({t:'set',set:rules()});go('room')};
+$('setBack').onclick=()=>{const e=editing;editing=false;go(e?'room':'home')};
+$('onePhone').onclick=()=>go('setup');
 
 /* ---------- סיבוב ---------- */
 function newRound(){
@@ -396,21 +420,21 @@ function drawDeal(){const r=S.r,p=cur();hide();
   $('cover').innerHTML=face(p)+'<b>לוחצים ומחזיקים כדי להציץ</b>';
   $('next').disabled=!r.seen;
   $('next').textContent=r.again!=null?'חזרה לדיון':r.i<S.players.length-1?'ראיתי, הלאה':'כולם ראו, מתחילים'}
-let ht;
-function show(){const r=S.r;if(!r||S.v!=='deal'||$('card').classList.contains('open'))return;clearTimeout(ht);
-  const spy=r.spies.includes(cur().id),w=spy?'שתול':r.word,z=w.length>13?'l':w.length>8?'m':'';
-  const top=spy&&S.hint==='off'?'התפקיד שלך':'קטגוריה: '+r.cat,foot=!spy?'זו המילה הסודית':S.hint==='word'?'רמז: '+r.hint:'מקשיבים ומאלתרים';
-  $('secret').innerHTML=`<span>${esc(top)}</span><div class="big ${z}">${esc(w)}</div><strong>${esc(foot)}</strong>`;
-  $('card').classList.add('open');beep(330);buzz(15);r.seen=true;$('next').disabled=false;save()}
-function hide(){$('card').classList.remove('open');clearTimeout(ht);ht=setTimeout(()=>{if(!$('card').classList.contains('open'))$('secret').textContent=''},200)}
-{const c=$('card');
-c.onpointerdown=e=>{if(e.button)return;try{c.setPointerCapture(e.pointerId)}catch{}show()};
-c.onpointerup=c.onpointercancel=c.onlostpointercapture=c.onblur=hide;c.oncontextmenu=e=>e.preventDefault();
-c.onkeydown=e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();if(!e.repeat)show()}};c.onkeyup=hide;
-addEventListener('blur',hide);document.addEventListener('visibilitychange',()=>document.hidden&&hide())}
+// כרטיס שנחשף רק כל עוד מחזיקים אותו
+function hold(c,get,seen){let t;const sec=c.querySelector('.secret');
+  const show=()=>{const g=get();if(!g||c.classList.contains('open'))return;clearTimeout(t);const[top,w,foot]=g,z=w.length>13?'l':w.length>8?'m':'';
+    sec.innerHTML=`<span>${esc(top)}</span><div class="big ${z}">${esc(w)}</div><strong>${esc(foot)}</strong>`;c.classList.add('open');beep(330);buzz(15);seen()};
+  const hide=()=>{c.classList.remove('open');clearTimeout(t);t=setTimeout(()=>{if(!c.classList.contains('open'))sec.textContent=''},200)};
+  c.onpointerdown=e=>{if(e.button)return;try{c.setPointerCapture(e.pointerId)}catch{}show()};
+  c.onpointerup=c.onpointercancel=c.onlostpointercapture=c.onblur=hide;c.oncontextmenu=e=>e.preventDefault();
+  c.onkeydown=e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();if(!e.repeat)show()}};c.onkeyup=hide;
+  addEventListener('blur',hide);document.addEventListener('visibilitychange',()=>document.hidden&&hide());return{hide,clear(){sec.textContent=''}}}
+const deck=hold($('card'),()=>{const r=S.r;if(!r||S.v!=='deal')return null;const spy=r.spies.includes(cur().id);
+  return[spy&&S.hint==='off'?'התפקיד שלך':'קטגוריה: '+r.cat,spy?'שתול':r.word,!spy?'זו המילה הסודית':S.hint==='word'?'רמז: '+r.hint:'מקשיבים ומאלתרים']},()=>{S.r.seen=true;$('next').disabled=false;save()});
+const hide=()=>deck.hide();
 $('next').onclick=()=>{const r=S.r;if(!r.seen)return;hide();r.seen=false;
   if(r.again!=null){r.again=null;r.seen=true;if(r.resume&&r.left)r.end=Date.now()+r.left*1000;return go('play')}
-  if(++r.i<S.players.length){beep(440);$('secret').textContent='';drawDeal();save()}
+  if(++r.i<S.players.length){beep(440);deck.clear();drawDeal();save()}
   else{r.i=S.players.length-1;if(r.total)r.end=Date.now()+r.left*1000;beep(520,660,780);go('play')}};
 
 /* ---------- דיון ---------- */
@@ -480,10 +504,134 @@ function drawResult(){const r=S.r,many=r.spies.length>1,sp=r.spies.map(by),names
   $('again').onclick=()=>newRound();
   $('zero').onclick=()=>{S.players.forEach(p=>p.score=0);r.pts={};drawResult();save()}}
 
+/* ---------- חדר: כל אחד מהטלפון שלו ---------- */
+const NKEY='shatul-net';
+let N={pid:'',name:'',code:''};
+try{N={...N,...JSON.parse(localStorage.getItem(NKEY)||'{}')}}catch{}
+if(!/^[a-f0-9]{32}$/.test(N.pid))N.pid=[...crypto.getRandomValues(new Uint8Array(16))].map(b=>b.toString(16).padStart(2,'0')).join('');
+const keep=()=>{try{localStorage.setItem(NKEY,JSON.stringify(N))}catch{}};
+keep();
+let ws,V,skew=0,live=false,wait=500,retry,heard=0,sel=[],seenNo=-1,was='',lock,joining='';
+const link=()=>location.origin+'/?r='+N.code;
+const say=m=>{if(ws?.readyState===1)ws.send(JSON.stringify(m))};
+const pl=id=>V.players.find(p=>p.id===id);
+const names=ids=>ids.map(pl).filter(Boolean).map(p=>p.name);
+const col=p=>pot(p.id,p.id+(p.id/7|0));
+const isHost=()=>V&&V.me===V.host;
+const ERR={gone:'החדר הזה כבר לא קיים. אפשר לפתוח חדש.',full:'החדר מלא. אפשר עד 15 שחקנים.',busy:'יותר מדי ניסיונות. חכו דקה ונסו שוב.',kicked:'יצאת מהחדר לפי החלטת המארח.',other:'המשחק נפתח במקום אחר עם אותו שם.',name:'צריך לכתוב שם.'};
+
+function connect(){clearTimeout(retry);live=true;heard=Date.now();
+  const w=ws=new WebSocket(`${location.protocol==='https:'?'wss':'ws'}://${location.host}/ws/${N.code}`);
+  w.onopen=()=>w.send(JSON.stringify({t:'hi',pid:N.pid,name:N.name}));
+  w.onmessage=e=>{if(w!==ws)return;heard=Date.now();if(e.data==='pong')return;const m=JSON.parse(e.data);
+    if(m.err){quitRoom(m.err==='gone'&&joining?'לא מצאנו חדר עם הקוד הזה. בדקו את הספרות.':ERR[m.err]||'');return}
+    wait=500;skew=m.now-Date.now();V=m;$('rOff').hidden=true;keep();joining='';
+    history.replaceState(null,'','/?r='+N.code);if(S.v!=='room'&&!(S.v==='setup'&&editing))go('room');else drawRoom();changed()};
+  w.onclose=()=>{if(w!==ws||!live)return;$('rOff').hidden=false;if(!V&&wait>3000){quitRoom('לא הצלחנו להתחבר. בדקו את האינטרנט ונסו שוב.');return}retry=setTimeout(connect,wait);wait=Math.min(wait*2,5000)}}
+// טלפון שננעל מאבד חיבור בלי להודיע, לכן בודקים דופק
+function pulse(){if(!live||ws?.readyState!==1)return;const at=Date.now();ws.send('ping');setTimeout(()=>{if(live&&ws?.readyState===1&&heard<at){const w=ws;ws=null;w.close();$('rOff').hidden=false;connect()}},4000)}
+setInterval(pulse,12000);
+document.addEventListener('visibilitychange',()=>{if(document.hidden||!live)return;awake();if(ws?.readyState>1){wait=500;connect()}else pulse()});
+async function awake(){try{lock=await navigator.wakeLock?.request('screen')}catch{}}
+function quitRoom(msg){live=false;clearTimeout(retry);const w=ws;ws=null;try{w?.close()}catch{}V=null;was='';editing=false;$('rOff').hidden=true;N.code='';keep();history.replaceState(null,'','/');try{lock?.release()}catch{}
+  if(joining){go('join');$('jErr').textContent=msg;$('jGo').disabled=false}else{go('home');if(msg)ask('החדר נסגר',`<p>${esc(msg)}</p><button class="go">הבנתי</button>`,()=>{})}}
+
+/* כניסה */
+function openJoin(mode,code=''){joining=mode;go('join');$('jT').textContent=mode==='new'?'חדר חדש':'מצטרפים לחדר';$('jCodeBox').hidden=mode==='new';$('jGo').textContent=mode==='new'?'לפתוח חדר':'להצטרף';$('jGo').disabled=false;$('jErr').textContent='';
+  $('jName').value=N.name;$('jCode').value=code;(mode==='new'||code?$('jName'):$('jCode')).focus()}
+$('newRoom').onclick=()=>openJoin('new');$('joinRoom').onclick=()=>openJoin('join');
+$('backRoom').onclick=()=>{V=null;connect()};
+$('jForm').onsubmit=async e=>{e.preventDefault();const name=$('jName').value.trim(),code=$('jCode').value.replace(/\D/g,'');
+  if(!name){$('jErr').textContent='כתבו איך קוראים לכם.';return $('jName').focus()}
+  if(joining!=='new'&&code.length!==5){$('jErr').textContent='הקוד הוא 5 ספרות.';return $('jCode').focus()}
+  N.name=name;$('jErr').textContent='מתחברים…';$('jGo').disabled=true;beep(440);awake();
+  if(joining==='new'){try{const r=await fetch('/ws/new',{method:'POST'}),j=await r.json();if(!j.code)throw new Error(j.error);N.code=j.code}catch(x){$('jErr').textContent=x.message&&!/fetch|JSON|load/i.test(x.message)?x.message:'אין חיבור לאינטרנט. נסו שוב.';$('jGo').disabled=false;return}}
+  else N.code=code;
+  V=null;wait=500;fresh=joining==='new';connect()};
+let fresh=false,editing=false;
+const rules=()=>({cats:S.cats,own:S.own,level:S.level,hint:S.hint,chaos:S.chaos,spies:S.spies,turn:S.turn});
+
+/* ציור */
+const put=(el,h)=>{if(el._h!==h){el.innerHTML=h;el._h=h}};
+const go1=(t,l,x='')=>`<button class="go" data-m="${t}" ${x}>${l}</button>`;
+const pill=(t,l,x='')=>`<button class="pill" data-m="${t}" ${x}>${l}</button>`;
+const waits=ids=>ids.length?`<p class="mid">מחכים ל${ids.length>4?`עוד ${ids.length} שחקנים`:esc(list(names(ids)))}</p>`:'';
+const strip=(ids,cls,out)=>`<ul class="folk">${ids.map(pl).filter(Boolean).map(p=>`<li class="${cls(p)} ${p.off?'off':''}">${out?.(p)?pot(p.id,p.id+(p.id/7|0),0,true):col(p)}${esc(p.name)}</li>`).join('')}</ul>`;
+function qr(){try{const q=qrcode(0,'M');q.addData(link());q.make();return q.createSvgTag({cellSize:4,margin:2,scalable:true})}catch{return ''}}
+function changed(){ // צליל ורטט כשמשהו קורה
+  const r=V.r,k=[V.phase,V.no,r?.t,r?.lap,r?.done].join(),mine=V.phase==='play'&&!r.done&&r.order[r.t]===V.me;
+  if(k===was)return;const first=!was;was=k;if(first)return;
+  if(V.phase==='deal'){beep(520,660);buzz(60)}else if(mine){beep(520,660,880);buzz([80,50,80])}else if(V.phase==='vote'){beep(400,500);buzz(60)}else if(V.phase==='result')beep(...(r.out==='caught'?[523,659,784,1046]:[500,400,300]));else beep(440)}
+function drawRoom(){if(!V)return;
+  if(fresh&&isHost()){fresh=false;say({t:'set',set:rules()})}
+  const r=V.r,ph=V.phase,H=isHost(),night=ph==='deal'||ph==='vote',inn=V.playing;
+  document.body.classList.toggle('night',S.v==='room'&&night);
+  $('rCode').textContent='חדר '+V.code;$('rNote').textContent=V.note||'';
+  if(V.no!==seenNo){seenNo=V.no;sel=[];rSeen=false;roomCard.hide();$('rG').value=''}
+  const key=V.no+ph+(r?.runoff||'');if(key!==selKey){selKey=key;sel=[]}
+  let body='',foot='',card=false,guess=false;
+  const outside=ph!=='lobby'&&ph!=='result'&&!inn;
+  if(ph==='lobby'){
+    const on=V.players.filter(p=>!p.off).length;
+    body=`<div class="invite"><div class="qr">${qr()}</div><div><p>הקוד לחדר</p><div class="big">${V.code}</div><button class="pill dark" data-m="share">לשלוח קישור</button></div></div>
+    <h3>בחדר<span class="count">${V.players.length} מתוך 15</span></h3><ul class="folk lob">${V.players.map(p=>`<li class="${p.off?'off':''}">${col(p)}${esc(p.name)}${p.id===V.host?'<small>מארח</small>':''}${H&&p.id!==V.me?`<button class="kick" data-m="kick" data-id="${p.id}" aria-label="להוציא את ${esc(p.name)}">${X}</button>`:''}</li>`).join('')}</ul>`;
+    foot=H?`${on<3?'<p class="mid">צריך לפחות 3 שחקנים כדי להתחיל.</p>':''}${go1('start','מתחילים',on<3?'disabled':'')}<div class="row">${pill('rules','קטגוריות וחוקים')}</div>`:'<p class="mid">מחכים שהמארח יתחיל את המשחק.</p>'}
+  else if(outside){body=`<div class="center"><h2>הסיבוב כבר התחיל</h2><p class="mid">בסיבוב הבא תשחקו עם כולם.</p></div>`;if(H)foot=`<div class="row">${pill('lobby','לעצור את הסיבוב')}</div>`}
+  else if(ph==='deal'){card=true;const me=r.ready.includes(V.me);
+    body=`<h2 class="mid">${esc(pl(V.me).name)}, הכרטיס שלך</h2><p class="mid">רק לעיניים שלך.</p>`;
+    foot=me?`${waits(r.wait.filter(i=>i!==V.me))}${H?`<div class="row">${pill('go','להתחיל בלי לחכות')}</div>`:''}`:go1('ready','ראיתי, אפשר להתחיל',rSeen?'':'disabled')}
+  else if(ph==='play'){card=true;const p=pl(r.order[r.t]),mine=r.order[r.t]===V.me;
+    body=r.done?`<div class="center"><h2>כולם דיברו!</h2><p class="mid">מתווכחים, ואז מצביעים.</p></div>`:
+     `<div class="now2 ${mine?'mine':''}">${col(p)}<p>${r.lap>1?'סבב '+r.lap+' · ':''}${mine?'אומרים בקול מילה אחת':'עכשיו התור של'}</p><h2>${mine?'תורך!':esc(p.name)}</h2>${r.total?'<div class="big rclock"></div><div class="meter"><i></i></div>':''}</div>`;
+    body+=strip(r.order,q=>r.done||r.order.indexOf(q.id)<r.t?'was':q.id===p.id?'now':'');
+    const at=`data-at="${r.t}:${r.lap}:${+r.done}"`;
+    foot=r.done?(H?go1('tovote','עוברים להצבעה')+`<div class="row">${pill('next','עוד סבב מילים',at)}</div>`:'<p class="mid">המארח מעביר להצבעה.</p>')
+      :(mine?go1('next','סיימתי, הבא בתור',at):'')+(H?`<div class="row">${mine?'':pill('next','לשחקן הבא',at)}${r.total?pill('pause',r.end?'לעצור':'להמשיך'):''}${pill('tovote','להצבעה')}</div>`:'')}
+  else if(ph==='vote'){const opts=r.cands.filter(i=>i!==V.me),need=Math.min(r.n,opts.length),sent=!!r.mine;
+    if(sent)sel=[...r.mine];sel=sel.filter(i=>opts.includes(i));
+    body=`<h2>${r.runoff?'תיקו! מצביעים שוב':r.n>1?'מי השתולים?':'מי השתול?'}</h2><p>${sent?'ההצבעה נשלחה.':need>1?`מסמנים ${need} שחקנים. אף אחד לא רואה במי בחרת.`:'מסמנים שחקן אחד. אף אחד לא רואה במי בחרת.'}</p>
+    <div class="vgrid">${opts.map(pl).filter(Boolean).map(p=>`<button class="sus" data-m="pick" data-id="${p.id}" aria-pressed="${sel.includes(p.id)}" ${sent?'disabled':''}>${col(p)}${esc(p.name)}</button>`).join('')}</div>`;
+    foot=sent?`${waits(r.wait)}${H?`<div class="row">${pill('close','לסגור הצבעה עכשיו')}</div>`:''}`:go1('vote',need>1&&sel.length<need?`סומנו ${sel.length} מתוך ${need}`:'להצביע',sel.length===need?'':'disabled')}
+  else if(ph==='guess'||ph==='judge'){const many=r.spies.length>1,mine=r.spies.includes(V.me);
+    body=`<h2 class="mid huge">${many?'תפסתם אותם!':'נתפס על חם!'}</h2>${strip(r.spies,()=>'xl',()=>1)}`;
+    if(ph==='guess'){guess=mine;body+=`<p class="mid">${mine?'ניחוש אחד אחרון: מה הייתה המילה?':`${many?'השתולים':'השתול'} עוד יכול${many?'ים':''} להציל נקודה עם ניחוש אחרון.`}</p>`;if(H&&!mine)foot=`<div class="row">${pill('skip','להמשיך בלי ניחוש')}</div>`}
+    else{body+=word(r.word)+`<p class="mid" style="font-size:20px">הניחוש היה: <b>${esc(r.guess)}</b></p>`;
+      foot=r.judge===V.me?'<p class="mid">זה נחשב נכון?</p><div class="row two">'+go1('yes','נכון')+go1('no','לא נכון')+'</div>':'<p class="mid">מחליטים אם הניחוש נכון.</p>'}}
+  else if(ph==='result'){const T={chaos:['כולם שתולים!','אף אחד לא ידע את המילה.'],free:[r.spies.length>1?'הם ביניכם!':'השתול חמק!',r.tie?'הקולות התחלקו שווה בשווה.':r.sus.some(i=>!r.spies.includes(i))?`האשמתם את ${list(names(r.sus.filter(i=>!r.spies.includes(i))))} לשווא.`:'לא תפסתם את כולם.'],guess:['גנבו לכם את זה!',`הניחוש "${r.guess}" היה נכון.`],caught:['ניצחתם!',r.guess?`הניחוש "${r.guess}" לא היה נכון.`:'השורשים נחשפו.']}[r.out];
+    const by=i=>names(Object.keys(r.votes).filter(k=>r.votes[k].includes(i)).map(Number));
+    body=`<h2 class="mid huge">${T[0]}</h2><p class="mid" style="font-size:19px">${esc(T[1])}</p>${strip(r.spies,()=>r.spies.length>4?'':'xl',()=>1)}${word(r.word)}
+    <h3 style="margin:22px 0 4px">ניקוד</h3><ol class="board">${[...V.players].sort((a,b)=>b.score-a.score).map(p=>{const w=by(p.id);return `<li>${col(p)}<span>${esc(p.name)}${w.length?`<small>הצביעו: ${esc(w.join(', '))}</small>`:''}</span>${r.pts[p.id]?`<em dir="ltr">+${r.pts[p.id]}</em>`:''}<b>${p.score}</b></li>`}).join('')}</ol>`;
+    foot=H?go1('start','עוד סיבוב')+`<div class="row">${pill('rules','קטגוריות וחוקים')}${pill('lobby','לחדר')}${pill('zero','לאפס ניקוד')}</div>`:'<p class="mid">המארח מתחיל את הסיבוב הבא.</p>'}
+  put($('rBody'),body);put($('rFoot'),foot);
+  $('rCard').hidden=!card;$('rCard').classList.toggle('small',ph==='play');$('rGuess').hidden=!guess;
+  if(card&&!$('rCover')._h||$('rCover')._p!==ph+V.no){$('rCover')._p=ph+V.no;put($('rCover'),ph==='play'?'<b>שכחת? לוחצים ומחזיקים</b>':col(pl(V.me))+'<b>לוחצים ומחזיקים כדי להציץ</b>')}
+  if(!card)roomCard.hide();rtick()}
+const word=w=>`<div class="wbox"><p>המילה הייתה</p><div class="big">${esc(w)}</div></div>`;
+let rSeen=false,lastSec=-1,selKey='';
+const roomCard=hold($('rCard'),()=>{const c=V?.r?.card;if(!c||S.v!=='room')return null;return c.spy?[c.top,'שתול',c.foot]:[c.top,c.word,c.foot]},()=>{if(!rSeen){rSeen=true;const b=$('rFoot').querySelector('[data-m=ready]');if(b)b.disabled=false;$('rFoot')._h=''}});
+function rtick(){const c=document.querySelector('.rclock');if(!c||!V?.r)return;const r=V.r,ms=r.end?Math.max(0,r.end-Date.now()-skew):r.left,s=Math.min(Math.ceil(ms/1000),r.total/1000);
+  c.textContent=(s/60|0)+':'+String(s%60).padStart(2,'0');c.classList.toggle('end',s<=5);document.querySelector('#rBody .meter i').style.width=100*ms/r.total+'%';
+  if(r.end&&s<=5&&s>0&&s!==lastSec&&r.order[r.t]===V.me)beep(600);lastSec=s}
+setInterval(rtick,250);
+$('rBody').onclick=$('rFoot').onclick=async e=>{const b=e.target.closest('[data-m]');if(!b||!V)return;const m=b.dataset.m,id=+b.dataset.id,r=V.r;
+  if(m==='pick'){const n=Math.min(r.n,r.cands.filter(i=>i!==V.me).length);sel=sel.includes(id)?sel.filter(x=>x!==id):[...sel,id].slice(-n);beep(440);drawRoom();$('rBody').querySelector(`[data-id="${id}"]`)?.focus({preventScroll:true})}
+  else if(m==='vote')say({t:'vote',ids:sel});
+  else if(m==='next')say({t:'next',at:b.dataset.at});
+  else if(m==='yes'||m==='no')say({t:'judge',ok:m==='yes'});
+  else if(m==='skip')say({t:'guess',skip:true});
+  else if(m==='rules'){editing=true;Object.assign(S,V.set);go('setup')}
+  else if(m==='kick')ask('להוציא מהחדר?',`<p>להוציא את ${esc(pl(id)?.name||'')}? אפשר יהיה להצטרף שוב עם הקוד.</p><button class="go" data-a="y">להוציא</button><button class="link" data-a="">ביטול</button>`,a=>a&&say({t:'kick',id}));
+  else if(m==='share'){const d={title:'השתול',text:'בואו לשחק השתול! קוד החדר: '+N.code,url:link()};
+    if(navigator.share){try{await navigator.share(d);return}catch(x){if(x.name==='AbortError')return}}
+    try{await navigator.clipboard.writeText(d.text+'\n'+d.url);b.textContent='הקישור הועתק'}catch{b.textContent=d.url}}
+  else say({t:m})};
+$('rGuess').onsubmit=e=>{e.preventDefault();const g=$('rG').value.trim();if(g){say({t:'guess',g});$('rG').blur()}};
+$('rLeave').onclick=()=>ask('לצאת מהחדר?','<p>הניקוד שלך בחדר יימחק. שאר השחקנים ממשיכים.</p><button class="go" data-a="y">לצאת</button><button class="link" data-a="">להישאר</button>',a=>{if(a){joining='';say({t:'leave'});setTimeout(()=>quitRoom(''),150)}});
+
 /* ---------- התחלה ---------- */
-function boot(d){if(d&&d.players){S={...S,...d};if(['deal','play','vote','result'].includes(S.v)&&!S.r)S.v='setup'}go(S.v)}
-window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data);
-}
+const code=(new URLSearchParams(location.search).get('r')||'').replace(/\D/g,'');
+go('home');
+if(code.length===5){if(code===N.code&&N.name)connect();else openJoin('join',code)}
 </script>
 </body>
 </html>
