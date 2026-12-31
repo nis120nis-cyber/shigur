@@ -1,5 +1,5 @@
 {
-  // Daily trivia game מעמקים: static files + a small API for groups. No build step.
+  // Serves the party game השתול from public/. The API and database belong to the previous game, מעמקים (sea-game/).
   "name": "maamakim",
   "main": "src/index.js",
   "compatibility_date": "2026-10-01",

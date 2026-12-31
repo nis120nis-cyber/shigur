@@ -1,6 +1,6 @@
 // בודק את מאגר השאלות: node tools/check.mjs
 import fs from 'node:fs';
-const src=fs.readFileSync(new URL('../public/questions.js',import.meta.url),'utf8');
+const src=fs.readFileSync(new URL('../sea-game/questions.js',import.meta.url),'utf8');
 const DAYS=new Function(src+';return DAYS')(),err=[],seen=new Map;
 DAYS.forEach((d,i)=>{if(d.length!==7)err.push(`יום ${i+1}: ${d.length} שאלות`);
  for(const q of d){const w=`יום ${i+1}, "${q.t}"`;if(seen.has(q.t))err.push(`${w}: כבר הופיעה ביום ${seen.get(q.t)}`);seen.set(q.t,i+1);
