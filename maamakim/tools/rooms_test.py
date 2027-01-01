@@ -17,8 +17,8 @@ with sync_playwright() as p:
     code=A.inner_text('.invite .big');print('code',code)
     # bad code
     P[1].goto(U);P[1].click('#joinRoom');P[1].fill('#jName',NAMES[1]);P[1].fill('#jCode','10001' if code!='10001' else '10002');P[1].click('#jGo');w(P[1],1200);print('bad:',P[1].inner_text('#jErr'))
-    P[1].fill('#jCode',code);shot(P[1],'join');P[1].click('#jGo')
-    for i in range(2,5): P[i].goto(U.rstrip('/')+'/?r='+code);P[i].fill('#jName',NAMES[i]);P[i].click('#jGo')
+    P[1].fill('#jCode',code);shot(P[1],'join');P[1].click('#jGo');P[1].wait_for_selector('#room.on .lob')
+    for i in range(2,5): P[i].goto(U.rstrip('/')+'/?r='+code);P[i].fill('#jName',NAMES[i]);P[i].click('#jGo');P[i].wait_for_selector('#room.on .lob')
     for g in P: g.wait_for_selector('#room.on .lob')
     w(A,600);assert A.locator('.lob li').count()==5;shot(A,'lobby');shot(P[2],'lobby2')
     last=lambda i:json.loads([x for x in F[i] if x!='pong'][-1])

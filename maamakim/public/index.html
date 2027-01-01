@@ -513,25 +513,33 @@ const keep=()=>{try{localStorage.setItem(NKEY,JSON.stringify(N))}catch{}};
 keep();
 let ws,V,skew=0,live=false,wait=500,retry,heard=0,sel=[],seenNo=-1,was='',lock,joining='';
 const link=()=>location.origin+'/?r='+N.code;
-const say=m=>{if(ws?.readyState===1)ws.send(JSON.stringify(m))};
+const say=m=>{if(slow)ping(m);else if(ws?.readyState===1)ws.send(JSON.stringify(m))};
 const pl=id=>V.players.find(p=>p.id===id);
 const names=ids=>ids.map(pl).filter(Boolean).map(p=>p.name);
 const col=p=>pot(p.id,p.id+(p.id/7|0));
 const isHost=()=>V&&V.me===V.host;
 const ERR={gone:'החדר הזה כבר לא קיים. אפשר לפתוח חדש.',full:'החדר מלא. אפשר עד 15 שחקנים.',busy:'יותר מדי ניסיונות. חכו דקה ונסו שוב.',kicked:'יצאת מהחדר לפי החלטת המארח.',other:'המשחק נפתח במקום אחר עם אותו שם.',name:'צריך לכתוב שם.'};
 
-function connect(){clearTimeout(retry);live=true;heard=Date.now();
+let slow=false,fails=0,miss=0,seq=0;
+// רשת שחוסמת חיבור חי: עוברים לשאול את השרת כל שתי שניות
+async function ping(m){clearTimeout(retry);const my=++seq,c=N.code;
+  try{const r=await fetch('/ws/'+c,{method:'POST',body:JSON.stringify({pid:N.pid,name:N.name,in:!!V,m})}),d=await r.json();
+    if(my!==seq||!live||c!==N.code)return;miss=0;take(d)}
+  catch{if(my!==seq||!live)return;if(++miss>1)$('rOff').hidden=false;if(!V&&miss>3)return quitRoom('לא הצלחנו להתחבר. בדקו את האינטרנט ונסו שוב.')}
+  if(live&&slow)retry=setTimeout(ping,document.hidden?4000:2000)}
+function take(m){if(m.err){quitRoom(m.err==='gone'&&joining?'לא מצאנו חדר עם הקוד הזה. בדקו את הספרות.':ERR[m.err]||'');return}
+  wait=500;skew=m.now-Date.now();V=m;$('rOff').hidden=true;keep();joining='';
+  history.replaceState(null,'','/?r='+N.code);if(S.v!=='room'&&!(S.v==='setup'&&editing))go('room');else drawRoom();changed()}
+function connect(){clearTimeout(retry);live=true;heard=Date.now();if(slow)return ping();
   const w=ws=new WebSocket(`${location.protocol==='https:'?'wss':'ws'}://${location.host}/ws/${N.code}`);
-  w.onopen=()=>w.send(JSON.stringify({t:'hi',pid:N.pid,name:N.name}));
-  w.onmessage=e=>{if(w!==ws)return;heard=Date.now();if(e.data==='pong')return;const m=JSON.parse(e.data);
-    if(m.err){quitRoom(m.err==='gone'&&joining?'לא מצאנו חדר עם הקוד הזה. בדקו את הספרות.':ERR[m.err]||'');return}
-    wait=500;skew=m.now-Date.now();V=m;$('rOff').hidden=true;keep();joining='';
-    history.replaceState(null,'','/?r='+N.code);if(S.v!=='room'&&!(S.v==='setup'&&editing))go('room');else drawRoom();changed()};
-  w.onclose=()=>{if(w!==ws||!live)return;$('rOff').hidden=false;if(!V&&wait>3000){quitRoom('לא הצלחנו להתחבר. בדקו את האינטרנט ונסו שוב.');return}retry=setTimeout(connect,wait);wait=Math.min(wait*2,5000)}}
+  let up=false;const late=setTimeout(()=>{if(!up)w.close()},5000);
+  w.onopen=()=>{up=true;fails=0;w.send(JSON.stringify({t:'hi',pid:N.pid,name:N.name}))};
+  w.onmessage=e=>{if(w!==ws)return;heard=Date.now();if(e.data!=='pong')take(JSON.parse(e.data))};
+  w.onclose=()=>{clearTimeout(late);if(w!==ws||!live)return;if(!up&&++fails>1){slow=true;return ping()}if(V)$('rOff').hidden=false;retry=setTimeout(connect,wait);wait=Math.min(wait*2,5000)}}
 // טלפון שננעל מאבד חיבור בלי להודיע, לכן בודקים דופק
-function pulse(){if(!live||ws?.readyState!==1)return;const at=Date.now();ws.send('ping');setTimeout(()=>{if(live&&ws?.readyState===1&&heard<at){const w=ws;ws=null;w.close();$('rOff').hidden=false;connect()}},4000)}
+function pulse(){if(slow||!live||ws?.readyState!==1)return;const at=Date.now();ws.send('ping');setTimeout(()=>{if(live&&ws?.readyState===1&&heard<at){const w=ws;ws=null;w.close();$('rOff').hidden=false;connect()}},4000)}
 setInterval(pulse,12000);
-document.addEventListener('visibilitychange',()=>{if(document.hidden||!live)return;awake();if(ws?.readyState>1){wait=500;connect()}else pulse()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden||!live)return;awake();if(slow)ping();else if(ws?.readyState>1){wait=500;connect()}else pulse()});
 async function awake(){try{lock=await navigator.wakeLock?.request('screen')}catch{}}
 function quitRoom(msg){live=false;clearTimeout(retry);const w=ws;ws=null;try{w?.close()}catch{}V=null;was='';editing=false;$('rOff').hidden=true;N.code='';keep();history.replaceState(null,'','/');try{lock?.release()}catch{}
   if(joining){go('join');$('jErr').textContent=msg;$('jGo').disabled=false}else{go('home');if(msg)ask('החדר נסגר',`<p>${esc(msg)}</p><button class="go">הבנתי</button>`,()=>{})}}
