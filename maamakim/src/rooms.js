@@ -3,7 +3,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { CATS, buildPool } from '../public/words.js';
 
-const MAX = 15, MIN = 3, IDLE = 3 * 3600e3, GONE = 25e3;
+const MAX = 15, MIN = 3, IDLE = 3 * 3600e3, GONE = 25e3, POLL = 9e3;
 const rnd = n => crypto.getRandomValues(new Uint32Array(1))[0] % n;
 const pick = a => a[rnd(a.length)];
 const clean = (v, max) => [...(typeof v === 'string' ? v : '').normalize('NFC').replace(/[\p{Cc}\p{Cf}]/gu, '').replace(/\s+/g, ' ').trim()].slice(0, max).join('');
@@ -36,10 +36,22 @@ export async function openRoom(req, env, url) {
 }
 export async function enterRoom(req, env, url) {
   const code = url.pathname.slice(4);
+  if (req.method === 'POST') return poll(req, env, url, code);
   if (!/^\d{5}$/.test(code) || req.headers.get('upgrade') !== 'websocket' || !sameSite(req, url)) return new Response('בקשה לא תקינה', { status: 400 });
   // מי שכבר בחדר תמיד יכול לחזור. ההגבלה חוסמת רק ניחוש של קודים.
   const h = new Headers(req.headers); h.set('x-limited', await allowed(req, env) ? '0' : '1');
   return room(env, code).fetch(new Request(req, { headers: h }));
+}
+
+// גיבוי לרשתות שחוסמות WebSocket: הטלפון שואל כל שתי שניות מה חדש, ושולח פעולות באותה בקשה
+async function poll(req, env, url, code) {
+  const out = (o, status = 200) => Response.json(o, { status, headers: { 'cache-control': 'no-store' } });
+  if (!/^\d{5}$/.test(code) || !sameSite(req, url)) return out({ err: 'gone' }, 400);
+  const raw = await req.text(); if (raw.length > 12000) return out({ err: 'busy' }, 413);
+  let b; try { b = JSON.parse(raw); } catch { return out({ err: 'busy' }, 400); }
+  const r = room(env, code); let v = await r.poll(b, false);
+  if (v.err === 'new') v = await allowed(req, env) ? await r.poll(b, true) : { err: 'busy' };
+  return out(v);
 }
 
 export class Room extends DurableObject {
@@ -87,6 +99,7 @@ export class Room extends DurableObject {
     for (const w of this.ctx.getWebSockets()) { const id = w.deserializeAttachment()?.id; if (id != null && this.p(id)) this.send(w, this.view(id)); }
     const t = [s.last + IDLE];
     if (s.phase === 'play' && s.r.end) t.push(s.r.end);
+    for (const p of s.players) if (p.poll && !p.off) t.push(p.poll + POLL + 50);
     for (const p of s.players) if (p.off && !this.gone(p)) t.push(p.off + GONE + 50);
     await this.ctx.storage.setAlarm(Math.max(Date.now() + 20, Math.min(...t)));
   }
@@ -179,20 +192,38 @@ export class Room extends DurableObject {
     const s = this.s;
     if (m.t === 'hi') {
       if (typeof m.pid !== 'string' || !/^[a-f0-9]{32}$/.test(m.pid) || a.id != null) return;
-      let p = s.players.find(x => x.pid === m.pid);
-      if (p) for (const w of this.sockets(p.id)) this.drop(w, 'other');
-      else {
-        if (a.limited) return this.drop(ws, 'busy');
-        if (s.players.length >= MAX) return this.drop(ws, 'full');
-        const name = clean(m.name, 18); if (!name) return this.drop(ws, 'name');
-        s.players.push(p = { id: s.nid++, pid: m.pid, name, score: 0, off: 0 });
-        s.note = '';
-      }
+      const p = this.enter(m, !a.limited); if (p.err) return this.drop(ws, p.err);
+      p.poll = 0;
       p.off = 0; ws.serializeAttachment({ id: p.id }); s.last = now;
       return this.commit();
     }
     const me = a?.id != null && this.p(a.id); if (!me) return;
-    const r = s.r, ph = s.phase, host = s.host === me.id, playing = !!r?.ids.includes(me.id);
+    await this.act(me, m);
+  }
+  enter(m, ok) {
+    const s = this.s, p = s.players.find(x => x.pid === m.pid);
+    if (p) { for (const w of this.sockets(p.id)) this.drop(w, 'other'); return p; }
+    if (!ok) return { err: 'busy' };
+    if (s.players.length >= MAX) return { err: 'full' };
+    const name = clean(m.name, 18); if (!name) return { err: 'name' };
+    const q = { id: s.nid++, pid: m.pid, name, score: 0, off: 0, poll: 0 };
+    s.players.push(q); s.note = ''; return q;
+  }
+  async poll(b, ok) {
+    const s = this.s; if (!s) return { err: ok ? 'gone' : 'new' };
+    if (!b || typeof b.pid !== 'string' || !/^[a-f0-9]{32}$/.test(b.pid)) return { err: 'name' };
+    let p = s.players.find(x => x.pid === b.pid);
+    if (!p && b.in) return { err: 'kicked' };
+    if (!p && !ok) return { err: 'new' };
+    const fresh = !p || p.off || !p.poll;
+    if (fresh) { p = this.enter(b, true); if (p.err) return p; p.off = 0; s.last = Date.now(); }
+    p.poll = Date.now();
+    if (fresh) await this.commit();
+    if (b.m && typeof b.m === 'object') { await this.act(p, b.m); if (!this.s) return { err: 'gone' }; if (!this.p(p.id)) return { err: 'left' }; }
+    return this.view(p.id);
+  }
+  async act(me, m) {
+    const s = this.s, now = Date.now(), r = s.r, ph = s.phase, host = s.host === me.id, playing = !!r?.ids.includes(me.id);
     const act = {
       set: () => host && (s.set = settings(m.set), s.note = '', 1),
       start: () => host && (ph === 'lobby' || ph === 'result') && (this.start(), 1),
@@ -238,6 +269,7 @@ export class Room extends DurableObject {
       for (const w of this.ctx.getWebSockets()) this.drop(w, 'gone');
       this.s = null; await this.ctx.storage.deleteAlarm(); await this.ctx.storage.deleteAll(); return;
     }
+    for (const p of s.players) if (p.poll && !p.off && now - p.poll >= POLL) { p.off = now; p.poll = 0; }
     if (s.phase === 'play' && s.r.end && now >= s.r.end - 30) this.next();
     this.check(); await this.commit();
   }
